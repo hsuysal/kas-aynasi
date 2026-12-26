@@ -1,8 +1,8 @@
 import * as THREE from './lib/three.module.min.js';
-import { HandRig, BodyRig, handPoints, bodyPoints, Smooth, sstep } from './rig.js';
-import { HAND, BODY, RANGE, ANGLE, HDEMO, BDEMO } from './data.js';
-import { HANDB, BODYB } from './bones.js';
-import { PL, MOVES, detect } from './moves.js';
+import { HandRig, BodyRig, handPoints, bodyPoints, Smooth, sstep } from './rig.js?v=7f12d3a4';
+import { HAND, BODY, RANGE, ANGLE, HDEMO, BDEMO } from './data.js?v=7f12d3a4';
+import { HANDB, BODYB } from './bones.js?v=7f12d3a4';
+import { PL, MOVES, detect } from './moves.js?v=7f12d3a4';
 const $ = i => document.getElementById(i), stage = $('stage'), video = $('video'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
 const V3 = (...a) => new THREE.Vector3(...a);
@@ -36,7 +36,7 @@ function material(muscle) {
 const WL = {}; // aynı model iki kez yüklenip sahneye iki iskelet eklenmesin
 const loadWorld = mode => WL[mode] ||= buildWorld(mode).catch(e => { delete WL[mode]; throw e; });
 async function buildWorld(mode) {
-  const meta = await (await fetch(new URL(`./data/${mode}.json`, import.meta.url))).json(), raw = await bytes(new URL(`./data/${mode}.bin`, import.meta.url), n => status(`Model yükleniyor: ${(n / 1e6).toFixed(1)} MB`)), buf = raw.buffer, { nv, nf, lo, hi } = meta;
+  const meta = await (await fetch(new URL(`./data/${mode}.json?v=7f12d3a4`, import.meta.url))).json(), raw = await bytes(new URL(`./data/${mode}.bin?v=7f12d3a4`, import.meta.url), n => status(`Model yükleniyor: ${(n / 1e6).toFixed(1)} MB`)), buf = raw.buffer, { nv, nf, lo, hi } = meta;
   let o = 0; const q = new Uint16Array(buf, 0, nv * 3); o = nv * 6; if (o % 4) o += 2; const nb = new Int8Array(buf, o, nv * 4); o += nv * 4; const si = new Uint8Array(buf, o, nv * 4); o += nv * 4; const sw = new Uint8Array(buf, o, nv * 4); o += nv * 4; const fi = new Uint16Array(buf, o, nf * 3);
   const w = { mode, meta, group: new THREE.Group(), bones: [], L: { kas: { items: new Map() }, kemik: { items: new Map() } } }, rig = w.rig = mode === 'hand' ? new HandRig(meta.joints) : new BodyRig(meta.joints, meta.midx);
   const bones = rig.mats.map(m => { const b = new THREE.Bone(); b.matrixWorld = m; return b; }), skel = w.skel = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4()));
