@@ -2,6 +2,7 @@ import * as THREE from './lib/three.module.min.js';
 import { HandRig, BodyRig, handPoints, bodyPoints, Smooth, sstep } from './rig.js';
 import { HAND, BODY, RANGE, ANGLE, HDEMO, BDEMO } from './data.js';
 import { HANDB, BODYB } from './bones.js';
+import { PL, MOVES, detect } from './moves.js';
 const $ = i => document.getElementById(i), stage = $('stage'), video = $('video'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
 const V3 = (...a) => new THREE.Vector3(...a);
@@ -13,7 +14,7 @@ rig3.add(pcam); scene.add(rig3); let camera = pcam;
 scene.add(new THREE.HemisphereLight(0xfff4e2, 0x1d4f4c, 1.5)); const lights = new THREE.Group();
 for (const [x, y, z, i, c] of [[-.6, 1, 1, 2.6, 0xfff1dd], [1, .2, .6, .9, 0xcfe8ff], [0, .6, -1, 1.6, 0xffd9c0]]) { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); lights.add(l); } scene.add(lights);
 
-const S = { mode: 'hand', layer: 'kas', sel: { hand: new Set(), body: new Set(), handB: new Set(), bodyB: new Set() }, act: null, src: 'demo', ar: false, mirror: false, names: true, solo: false, yaw: 0, pitch: 0, zoom: 1, facing: 'user', seen: false, left: false, side: 'auto', quiz: null };
+const S = { mode: 'hand', layer: 'kas', sel: { hand: new Set(), body: new Set(), handB: new Set(), bodyB: new Set(), handD: new Set(), bodyD: new Set() }, act: null, src: 'demo', ar: false, mirror: false, names: true, solo: false, yaw: 0, pitch: 0, zoom: 1, facing: 'user', seen: false, left: false, side: 'auto', quiz: null };
 const W = {}; // kip -> yüklenmiş dünya
 
 async function bytes(url, on) {
@@ -36,7 +37,7 @@ async function loadWorld(mode) {
   if (W[mode]) return W[mode];
   const meta = await (await fetch(new URL(`./data/${mode}.json`, import.meta.url))).json(), raw = await bytes(new URL(`./data/${mode}.bin`, import.meta.url), n => status(`Model yükleniyor: ${(n / 1e6).toFixed(1)} MB`)), buf = raw.buffer, { nv, nf, lo, hi } = meta;
   let o = 0; const q = new Uint16Array(buf, 0, nv * 3); o = nv * 6; if (o % 4) o += 2; const nb = new Int8Array(buf, o, nv * 4); o += nv * 4; const si = new Uint8Array(buf, o, nv * 4); o += nv * 4; const sw = new Uint8Array(buf, o, nv * 4); o += nv * 4; const fi = new Uint16Array(buf, o, nf * 3);
-  const w = { mode, group: new THREE.Group(), bones: [], L: { kas: { items: new Map() }, kemik: { items: new Map() } } }, rig = w.rig = mode === 'hand' ? new HandRig(meta.joints) : new BodyRig(meta.joints, meta.midx);
+  const w = { mode, meta, group: new THREE.Group(), bones: [], L: { kas: { items: new Map() }, kemik: { items: new Map() } } }, rig = w.rig = mode === 'hand' ? new HandRig(meta.joints) : new BodyRig(meta.joints, meta.midx);
   const bones = rig.mats.map(m => { const b = new THREE.Bone(); b.matrixWorld = m; return b; }), skel = w.skel = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4()));
   for (const p of meta.parts) for (const side of mode === 'body' && (p.kind === 'muscle' || !p.mid) ? ['R', 'L'] : ['R']) {
     const [a, n] = p.v, [b, m] = p.f, L = side === 'L', pos = new Float32Array(n * 3), N = nb.slice(a * 4, (a + n) * 4), I = si.slice(a * 4, (a + n) * 4), F = fi.slice(b * 3, (b + m) * 3);
@@ -51,10 +52,11 @@ async function loadWorld(mode) {
       if (!items.has(p.id)) items.set(p.id, []); g.computeBoundingBox(); mesh.userData = { id: p.id, side, anchor: bi, big: g.boundingBox.getSize(V3()).length() }; const xr = new THREE.SkinnedMesh(g, muscle ? XR : XRB); xr.bindMode = 'detached'; xr.bind(skel, new THREE.Matrix4()); xr.frustumCulled = false; xr.renderOrder = 3; xr.visible = false; w.group.add(xr); mesh.userData.xr = xr; items.get(p.id).push(mesh); }
   }
   for (const [k, d] of [['kas', mode === 'hand' ? HAND : BODY], ['kemik', mode === 'hand' ? HANDB : BODYB]]) { w.L[k].data = d; w.L[k].by = new Map(d.map(x => [x.id, x])); }
+  w.L.duzlem = { items: new Map(), data: MOVES, by: new Map(MOVES.map(x => [x.id, x])) };
   for (const k of ['items', 'data', 'by']) Object.defineProperty(w, k, { get: () => w.L[S.layer][k] }); // seçili katman: kas ya da kemik
   w.val = {}; w.sm = new Smooth(mode === 'hand' ? 1.6 : 1.3, mode === 'hand' ? 5 : 4); w.group.visible = false; scene.add(w.group); return W[mode] = w;
 }
-const world = () => W[S.mode], bone = () => S.layer === 'kemik', sel = () => S.sel[S.mode + (bone() ? 'B' : '')];
+const world = () => W[S.mode], bone = () => S.layer === 'kemik', pln = () => S.layer === 'duzlem', suf = () => ({ kemik: 'B', duzlem: 'D' }[S.layer] || ''), sel = () => S.sel[S.mode + suf()];
 
 /* ---------- kas boyu ---------- */
 const NEED = { elev: 'arm', flex: 'arm', abd: 'arm', hadd: 'arm', rot: 'rot', elb: 'fore', pron: 'hand', wr: 'hand', hipF: 'thigh', hipA: 'thigh', knee: 'shank', ank: 'foot', tw: 'trunk', sd: 'trunk', hrot: 'sh', hside: 'sh' };
@@ -75,13 +77,39 @@ function paint() {
   const bn = bone(); for (const [id, ms] of w.L.kemik.items) for (const m of ms) {
     const on = bn && (q ? q.show?.has(id) : s.has(id)), dim = bn && !on && (q ? !!q.show : any); m.visible = !(dim && S.solo); m.userData.xr.visible = on; m.material.color.set(on ? '#ffa62b' : dim ? '#b9b3a4' : '#efe4cd'); m.material.emissive.set(on ? '#5a2c00' : '#000000');
   }
+  const mus = pln() ? new Set([...(curMove()?.mA || []), ...(curMove()?.mB || [])]) : null;
   for (const [id, ms] of w.L.kas.items) for (const m of ms) {
+    if (mus) { const v = w.val[id + m.userData.side]; m.visible = mus.has(id); m.userData.xr.visible = false; const mt = m.material; if (mt.transparent) { mt.transparent = false; mt.depthWrite = true; mt.needsUpdate = true; } mt.opacity = 1; m.renderOrder = 1; mt.userData.u.uT.value.copy(TEND); mt.color.copy(cN); mt.emissive.setScalar(0); mt.userData.u.uB.value = ((v?.x ?? .5) - .35) * 6; continue; }
     if (bn) { m.visible = m.userData.xr.visible = false; continue; }
     const on = q ? q.show?.has(id) : s.has(id), ghost = q ? q.show && !on : any && !on, mt = m.material, v = w.val[id + m.userData.side], x = v?.x ?? .5;
     m.visible = !(ghost && (S.solo || S.ar)); m.userData.xr.visible = !!on; if (mt.transparent !== ghost) { mt.transparent = ghost; mt.depthWrite = !ghost; mt.needsUpdate = true; } mt.opacity = ghost ? .12 : 1; m.renderOrder = ghost ? 2 : 1;
     if (on) { mt.userData.u.uT.value.set('#ffc39a'); mt.color.lerpColors(cL, cS, x); mt.emissive.copy(cE).multiplyScalar(.25 + x); } else { mt.userData.u.uT.value.copy(TEND); mt.color.copy(cN); mt.emissive.setScalar(0); }
     mt.userData.u.uB.value = (x - .35) * (S.mode === 'hand' ? 1.3 : 6);
   }
+}
+/* ---------- düzlem ve eksen ---------- */
+const curMove = () => { const w = world(); return pln() ? w.by.get(S.quiz ? [...S.quiz.show || []][0] : S.act || (S.src !== 'demo' && S.det?.id)) : null; };
+const PG = new THREE.Group(), PO = {}; PG.visible = false; scene.add(PG);
+for (const k in PL) {
+  const c = PL[k].renk, g = new THREE.Group(), q = new THREE.Group(), ax = new THREE.Group(), mb = o => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, ...o });
+  q.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mb({ transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false })));
+  const L = [], E = [-.5, -.5, 0, .5, -.5, 0, .5, -.5, 0, .5, .5, 0, .5, .5, 0, -.5, .5, 0, -.5, .5, 0, -.5, -.5, 0]; for (let i = 1; i < 6; i++) { const t = i / 6 - .5; L.push(t, -.5, 0, t, .5, 0, -.5, t, 0, .5, t, 0); }
+  for (const [a, op] of [[L, .28], [E, .95]]) { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); q.add(new THREE.LineSegments(b, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, toneMapped: false }))); }
+  q.children.forEach(o => { o.renderOrder = 5; }); if (k === 'sag') q.rotation.y = Math.PI / 2; if (k === 'tra') q.rotation.x = -Math.PI / 2;
+  for (const [op, dt, ro] of [[.45, false, 7], [1, true, 6]]) { const mt = mb({ transparent: op < 1, opacity: op, depthTest: dt, depthWrite: dt }), rod = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 14), mt), u = new THREE.Mesh(new THREE.ConeGeometry(3, 9, 18), mt), v = new THREE.Mesh(u.geometry, mt); v.rotation.z = Math.PI; for (const o of [rod, u, v]) { o.renderOrder = ro; ax.add(o); } }
+  if (k === 'sag') ax.rotation.z = -Math.PI / 2; if (k === 'fro') ax.rotation.x = Math.PI / 2;
+  g.add(q, ax); PG.add(g); PO[k] = { g, q, ax, tip: V3(), cor: V3() };
+}
+function setPlane(k, w, h, len, th) { const o = PO[k]; o.g.visible = true; o.q.scale.set(w, h, 1); o.ax.children.forEach((c, i) => { const j = i % 3; if (!j) c.scale.set(th, len, th); else { c.scale.setScalar(th); c.position.y = (j === 1 ? 1 : -1) * (len / 2 + th * 4); } }); const e = len / 2 + th * 9; o.tip.set(k === 'sag' ? -e : 0, k === 'tra' ? e : 0, k === 'fro' ? e : 0); const a = w / 2, b = h / 2; o.cor.set(k === 'sag' ? 0 : -a, k === 'tra' ? 0 : b, k === 'sag' ? a : k === 'tra' ? b : 0); }
+const jp = V3(), jq = new THREE.Quaternion(), js = V3(), jt = V3();
+function jointAt(m, out) { const J = world().rig.J, M = world().rig.mats, side = S.src !== 'demo' && !S.quiz && (S.act === m.id ? S.ds === 'L' && !m.tek : S.det?.side === 'L') ? 'L' : 'R', o = side === 'L' ? 8 : 0, B = { shoulder: 4 + o, elbow: 5 + o, wrist: 7 + o, hip: 8 + o, knee: 9 + o, ankle: 10 + o, L3: 0, neck: 1 }; const f = (a, v) => v.copy(J[side][a]).applyMatrix4(M[B[a]]); f(m.at, out); if (m.at2) out.lerp(f(m.at2, jt), .5); return out; }
+function planes() {
+  const w = world(), on = pln() && S.mode === 'body' && w.group.visible, q = S.quiz, m = on ? curMove() : null; PG.visible = on && !(q && !q.done && !q.rev); if (!PG.visible) return; for (const k in PO) PO[k].g.visible = false;
+  // örnekte dünya eksenleri, kamerada eklemin üstündeki kemiğin duruşu esas alınır
+  const o8 = S.det?.side === 'L' || (m && S.act === m.id && S.ds === 'L') ? 8 : 0, seg = { dirsek: 4 + o8, omuzrot: 4 + o8, bilek: 6 + o8, bilekdev: 6 + o8, onkol: 5 + o8, diz: 8 + o8, ayakbilek: 9 + o8, inversiyon: 9 + o8, kalcarot: 8 + o8, kalcafleks: 0, kalcaabd: 0 }; w.rig.mats[seg[m?.id] ?? 1].decompose(jp, jq, js); if (S.src === 'demo') jq.identity(); PG.quaternion.copy(jq); PG.scale.setScalar(js.y);
+  if (m?.m) { jointAt(m, PG.position); setPlane(m.pl, m.s, m.s, m.s * .95, Math.max(3, m.s / 110)); return; }
+  PG.position.copy(w.rig.hip0).applyMatrix4(w.rig.mats[0]); if (S.src === 'demo') PG.position.set(PG.position.x, 0, PG.position.z);
+  for (const k of m ? [m.pl] : ['sag', 'fro', 'tra']) setPlane(k, k === 'sag' ? 1050 : 1250, k === 'tra' ? 1050 : 1800, k === 'tra' ? 2050 : 1350, 8);
 }
 const mirrored = () => S.mirror && S.src === 'cam';
 let size = [1, 1], rect = [0, 0, 1, 1];
@@ -97,7 +125,8 @@ const tgt = V3(), want = V3(), tmp = V3(); let dist = 700, first = true;
 function anchor(m, out) { out.fromBufferAttribute(m.geometry.attributes.position, m.userData.anchor); m.applyBoneTransform(m.userData.anchor, out); return out.applyMatrix4(m.matrixWorld); }
 function frame3D(dt) {
   if (S.ar) return; const w = world(), ids = S.quiz ? [...S.quiz.show || []] : [...sel()], narrow = Math.max(1, .95 / pcam.aspect); let d;
-  if (bone() && ids.length) { const one = S.src === 'demo'; want.set(0, 0, 0); let n = 0, big = 0; for (const i of ids) for (const m of w.items.get(i)) { if (one && m.userData.side === 'L') continue; want.add(anchor(m, tmp)); n++; big = Math.max(big, m.userData.big); } want.multiplyScalar(1 / n); if (one && n > 1) for (const i of ids) for (const m of w.items.get(i)) if (m.userData.side === 'R') big = Math.max(big, 2.2 * want.distanceTo(anchor(m, tmp))); d = (S.mode === 'hand' ? Math.min(900, Math.max(430, big * 3.4)) : one ? Math.min(3600, Math.max(560, big * 3.6, ...ids.map(i => w.by.get(i).z || 0))) : 2300) * narrow; if (S.mode === 'hand' && big < 120) { want.lerp(tmp.copy(w.rig.J[9]).applyMatrix4(w.rig.mats[1]).multiply(V3(w.group.scale.x, 1, 1)), .5); d = 500 * narrow; } }
+  if (pln()) { const m = curMove(); if (m?.m && (S.src === 'demo' || S.act)) { jointAt(m, want); want.y += m.dy || 0; d = (S.src === 'demo' ? m.z : Math.max(2300, m.z)) * narrow; } else { want.set(0, 30, 0); d = (S.src !== 'demo' ? 3900 : m ? 4300 : 5000) * Math.max(1, .7 / pcam.aspect); } }
+  else if (bone() && ids.length) { const one = S.src === 'demo'; want.set(0, 0, 0); let n = 0, big = 0; for (const i of ids) for (const m of w.items.get(i)) { if (one && m.userData.side === 'L') continue; want.add(anchor(m, tmp)); n++; big = Math.max(big, m.userData.big); } want.multiplyScalar(1 / n); if (one && n > 1) for (const i of ids) for (const m of w.items.get(i)) if (m.userData.side === 'R') big = Math.max(big, 2.2 * want.distanceTo(anchor(m, tmp))); d = (S.mode === 'hand' ? Math.min(900, Math.max(430, big * 3.4)) : one ? Math.min(3600, Math.max(560, big * 3.6, ...ids.map(i => w.by.get(i).z || 0))) : 2300) * narrow; if (S.mode === 'hand' && big < 120) { want.lerp(tmp.copy(w.rig.J[9]).applyMatrix4(w.rig.mats[1]).multiply(V3(w.group.scale.x, 1, 1)), .5); d = 500 * narrow; } }
   else if (S.mode === 'hand') { const far = ids.some(i => w.by.get(i).uzak), J = w.rig.J; want.copy(J[9]).lerp(J[0], far ? 1.5 : .12).applyMatrix4(w.rig.mats[1]); if (w.group.scale.x < 0) want.x *= -1; d = (far ? 940 : 560) * narrow; }
   else if (ids.length) { want.set(0, 0, 0); let n = 0; const one = S.src === 'demo' && ids.every(i => /onkol|kol/.test(w.by.get(i).bak || '')), fore = ids.every(i => w.by.get(i).bak === 'onkol'); for (const i of ids) for (const m of w.items.get(i)) { if (one && m.userData.side === 'L') continue; want.add(anchor(m, tmp)); n++; } want.multiplyScalar(1 / n); d = (one ? fore ? 900 : 1150 : 1900) * narrow; }
   else { want.set(0, 20, 0); d = 3900 * Math.max(1, .62 / pcam.aspect); }
@@ -109,12 +138,13 @@ const cur = { y: 0, p: 0 };
 const HBL = ['skafoid', 'lunat', 'trikuetrum', 'trapezium', 'kapitat', 'hamat', 'mk1', 'mk3', 'pf2', 'of4'], BBL = ['frontal', 'mandibula', 'klavikula', 'humerus', 'sternum', 'kab6', 'radius', 'ulna', 'kalca', 'femur', 'patella', 'tibia', 'fibula'];
 const HL = ['apb', 'adp', 'fpb', 'adm', 'lum', 'di'], BL = ['trap', 'lat', 'delt_m', 'pecmaj', 'bic', 'tri', 'rectab', 'extob', 'gmax', 'recfem', 'vlat', 'gastro', 'tibant'];
 function labels() {
-  const box = $('labels'), svg = $('lines'), w = world(), [sw, sh] = size, ids = S.quiz || !S.names ? [] : sel().size ? [...sel()] : bone() ? (S.mode === 'hand' ? HBL : BBL) : S.mode === 'hand' ? HL.filter(i => { tmp.set(0, 0, 1).transformDirection(w.rig.mats[1]).transformDirection(w.group.matrixWorld); const back = tmp.applyAxisAngle(V3(0, 1), -cur.y).z < 0; return back ? /^(di|adm|adp)$/.test(i) : i !== 'di'; }) : BL.filter(i => { const b = Math.cos(S.yaw) < 0; return !!w.by.get(i).arka === b; });
+  const box = $('labels'), svg = $('lines'), w = world(), [sw, sh] = size, ids = S.quiz || !S.names || pln() ? [] : sel().size ? [...sel()] : bone() ? (S.mode === 'hand' ? HBL : BBL) : S.mode === 'hand' ? HL.filter(i => { tmp.set(0, 0, 1).transformDirection(w.rig.mats[1]).transformDirection(w.group.matrixWorld); const back = tmp.applyAxisAngle(V3(0, 1), -cur.y).z < 0; return back ? /^(di|adm|adp)$/.test(i) : i !== 'di'; }) : BL.filter(i => { const b = Math.cos(S.yaw) < 0; return !!w.by.get(i).arka === b; });
   const pts = []; if (S.src === 'demo' || S.seen) for (const id of ids) { const ms = w.items.get(id); let m = ms[0]; const a = anchor(m, V3()).project(camera); if (ms[1] && !(S.src === 'demo' && (bone() || /kol/.test(w.by.get(id).bak || '')))) { const b = anchor(ms[1], V3()).project(camera), i = ids.indexOf(id) % 2; if ((b.x > a.x) === !!i) { a.copy(b); } } const x = (mirrored() ? -a.x : a.x) * .5 + .5; pts.push({ id, x: x * sw, y: (.5 - a.y / 2) * sh }); }
+  if (pln() && S.names && PG.visible) for (const k in PO) if (PO[k].g.visible) for (const [v, n] of [[PO[k].tip, PL[k].ek], [PO[k].cor, PL[k].ad]]) { const a = tmp.copy(v).applyMatrix4(PG.matrixWorld).project(camera); pts.push({ n, c: PL[k].renk, x: Math.min(.97, Math.max(.03, (mirrored() ? -a.x : a.x) * .5 + .5)) * sw, y: Math.min(sh - 80, Math.max(20, (.5 - a.y / 2) * sh)) }); }
   pts.sort((a, b) => a.x - b.x); const half = Math.ceil(pts.length / 2), cols = pts.length === 1 ? (pts[0].x > sw / 2 ? [[], pts] : [pts, []]) : [pts.slice(0, half), pts.slice(half)]; let path = '', n = 0;
   const top = S.src !== 'demo' && !S.ar ? Math.min(sw * .26, 240) * .75 + 30 : 60, bot = sh - 90, lw = sw < 600 ? 104 : 170;
   cols.forEach((c, r) => { c.sort((a, b) => a.y - b.y); const gap = sw < 600 ? 34 : 40; let y = -1e9; for (const p of c) { p.ly = Math.max(y + gap, r ? Math.max(60, p.y) : Math.max(top, p.y)); y = p.ly; } let over = y - bot; if (over > 0) for (const p of c) p.ly = Math.max(40, p.ly - over);
-    for (const p of c) { const s = box.children[n] || box.appendChild(el('span')), d = w.by.get(p.id), name = bone() ? d.la.replace(/ \(.*/, '') : d.la.replace(/^Mm?\. /, ''); if (s.textContent !== name) s.textContent = name; s.style.cssText = `width:${lw}px;top:${p.ly - 9}px;` + (r ? `right:14px;text-align:right` : `left:14px`); s.hidden = false; n++; const x0 = r ? sw - 14 - Math.min(lw, name.length * (sw < 600 ? 6.4 : 7.4)) - 6 : 14 + Math.min(lw, name.length * (sw < 600 ? 6.4 : 7.4)) + 6; path += `<path d="M${x0} ${p.ly}L${p.x.toFixed(1)} ${p.y.toFixed(1)}"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3"/>`; } });
+    for (const p of c) { const s = box.children[n] || box.appendChild(el('span')), d = w.by.get(p.id), name = p.n ? p.n : bone() ? d.la.replace(/ \(.*/, '') : d.la.replace(/^Mm?\. /, ''); if (s.textContent !== name) s.textContent = name; s.style.cssText = `width:${lw}px;top:${p.ly - 9}px;` + (r ? `right:14px;text-align:right` : `left:14px`) + (p.c ? `;color:${p.c};font-style:normal;font-weight:700` : ''); s.hidden = false; n++; const x0 = r ? sw - 14 - Math.min(lw, name.length * (sw < 600 ? 6.4 : 7.4)) - 6 : 14 + Math.min(lw, name.length * (sw < 600 ? 6.4 : 7.4)) + 6; path += `<path d="M${x0} ${p.ly}L${p.x.toFixed(1)} ${p.y.toFixed(1)}"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3"/>`; } });
   for (let i = n; i < box.children.length; i++) box.children[i].hidden = true; svg.innerHTML = path;
 }
 
@@ -122,7 +152,8 @@ function labels() {
 let ui = {};
 function info() {
   const box = $('info'), w = world(), s = [...sel()]; if (!sel().has(S.act)) S.act = s.at(-1) || null; box.replaceChildren(); ui = {};
-  if (S.quiz) { if (innerWidth > 860) box.append(el('h2', { textContent: S.quiz.card ? 'Ezber kartları' : 'Tanıma testi' }), el('p', { textContent: S.quiz.card ? 'Parlayan yapının adını içinizden söyleyin, sonra kartı çevirin. “Biliyorum” dedikleriniz desteden çıkar, diğerleri yeniden sorulur.' : 'Soruyu sahnenin altında yanıtlayın. Modeli sürükleyerek döndürebilirsiniz.' })); return; }
+  if (S.quiz) { if (innerWidth > 860) box.append(el('h2', { textContent: S.quiz.card ? 'Ezber kartları' : 'Tanıma testi' }), el('p', { textContent: S.quiz.card ? '' + (pln() ? 'Hareketin adını, düzlemini ve eksenini içinizden söyleyin, sonra kartı çevirin.' : 'Parlayan yapının adını içinizden söyleyin, sonra kartı çevirin.') + ' “Biliyorum” dedikleriniz desteden çıkar, diğerleri yeniden sorulur.' : 'Soruyu sahnenin altında yanıtlayın. Modeli sürükleyerek döndürebilirsiniz.' })); return; }
+  if (pln()) return infoP(box, w.by.get(S.act));
   if (!S.act && bone()) { box.append(el('h2', { textContent: S.mode === 'hand' ? 'Bir el kemiği seçin' : 'İskeletten bir kemik seçin' }), el('p', { textContent: 'Kemiğe dokunun ya da listeden seçin. Adlarını çalışmak için “Ezberle”, kendinizi denemek için “Tanıma testi” düğmesini kullanın.' + (S.mode === 'body' ? ' El kemiklerini tek tek öğrenmek için El bölümüne geçin.' : '') })); return; }
   if (!S.act) { box.append(el('h2', { textContent: S.mode === 'hand' ? 'Bir el kası seçin' : 'Bir vücut kası seçin' }), el('p', { textContent: S.mode === 'hand' ? 'Modelde bir kasa dokunun ya da listeden seçin. Kamera açıkken elinizi oynatın, kas sizinle birlikte hareket eder.' : 'Modelde bir kasa dokunun ya da listeden seçin. Kamera açıkken 2–3 metre geri çekilin, vücudunuz kadraja sığsın.' })); return; }
   if (s.length > 1) box.append(el('div', { className: 'chips' }, ...s.map(i => { const b = el('button', { textContent: w.by.get(i).tr, onclick: () => { S.act = i; info(); } }); b.setAttribute('aria-pressed', i === S.act); return b; })));
@@ -135,7 +166,27 @@ function info() {
   } else box.append(el('p', { className: 'ang', textContent: 'Bu kasın boyu tek kamerayla güvenilir tahmin edilemez, bu yüzden ölçüm gösterilmez.' }));
   const dl = el('dl'); for (const [k, v] of [['Başlangıç', d.o], ['Sonlanma', d.i], ['Sinir', d.n]]) dl.append(el('dt', { textContent: k }), el('dd', { textContent: v })); box.append(dl);
 }
+const names = a => a.map(i => W.body.L.kas.by.get(i).tr).join(', ');
+function infoP(box, d) {
+  const dot = k => { const i = el('i', { className: 'dot' }); i.style.background = PL[k].renk; return i; }, row = (dl, k, v) => v && dl.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
+  if (!d) { box.append(el('h2', { textContent: '3 düzlem, 3 eksen' }), el('p', { textContent: 'Her hareket bir düzlem içinde ve o düzleme dik bir eksen çevresinde olur. Aşağıdan bir hareket seçin.' })); for (const k in PL) box.append(el('p', { className: 'pl' }, dot(k), el('span', {}, el('b', { textContent: PL[k].ad }), ` ve ${PL[k].ek.toLowerCase()}: ${PL[k].hr}.`))); box.append(el('p', { className: 'try', textContent: 'Kamerayı açıp hareket edin: uygulama hangi düzlemde hareket ettiğinizi söyler.' })); return; }
+  box.append(el('h2', { textContent: d.tr }), el('p', { className: 'la pl' }, dot(d.pl), el('span', { textContent: d.la })), el('p', { textContent: d.f, style: 'margin:0' }));
+  if (!d.m) { const dl = el('dl'); row(dl, 'Hareketler', MOVES.filter(m => m.m && m.pl === d.pl).map(m => m.eklem + ': ' + (m.A + ', ' + m.B).toLocaleLowerCase('tr')).join('; ')); row(dl, 'Örnekler', d.ex); row(dl, 'Bakış', d.gor); box.append(dl); return; }
+  ui.dir = ['A', 'B'].map(k => { const b = el('div', { className: 'yon' }, el('b', { textContent: d[k] }), el('span', { textContent: d['ex' + k] })); box.append(b); return b; }); ui.deg = el('p', { className: 'ang' }); box.append(ui.deg);
+  const dl = el('dl'); row(dl, 'Eklem', `${d.eklem}: ${d.dof[0].toLocaleLowerCase('tr') + d.dof.slice(1)}`); row(dl, 'Genişlik', d.rom); row(dl, d.A, d.mAd ? `${d.mAd} (${names(d.mA)})` : names(d.mA)); row(dl, d.B, d.mBd ? `${d.mBd} (${names(d.mB)})` : names(d.mB)); box.append(dl, el('p', { className: 'ang', textContent: 'Kaslar hareketi başlatan başlıca kaslardır. Yer çekimiyle dönüşte aynı kaslar uzayarak frenler.' }));
+}
+function metersP() { // yön ve açı
+  const d = world().by.get(S.act); if (!ui.dir || !d?.m) return; let v, dir = 0; const live = S.src !== 'demo';
+  if (!live) { v = S.dv; dir = S.dd; } else if (d.live && S.seen && world().res) { const A = world().res, h = S.lh || [], g = s => A[s][d.live]; const mvd = s => Math.abs((h[0]?.[s][d.live] ?? g(s)) - g(s)), r = mvd('R'), l = mvd('L'), one = d.tek || (Math.max(r, l) > 10 && Math.abs(r - l) > 4 ? r > l ? 'R' : 'L' : S.ds || 'R'); /* hareketsizken taraf değişmesin */ v = g(one); const e = v - (h[0]?.[one][d.live] ?? v); dir = Math.abs(e) > 6 ? Math.sign(e) : 0; if (!d.tek) S.ds = one; }
+  ui.dir[0].classList.toggle('on', dir > 0); ui.dir[1].classList.toggle('on', dir < 0);
+  const z = v === undefined ? 0 : Math.round(v - (d.notr || 0)), t = live && !d.live ? 'Bu hareketi tek kamera güvenilir ölçemez. Kamerayı durdurup örneği izleyin.' : v === undefined ? 'Kameranın karşısına geçin.' : `Şu an: ${Math.abs(z)}°${Math.abs(z) < 3 ? ' (başlangıç duruşu)' : ' ' + d[z > 0 ? 'A' : 'B'].toLocaleLowerCase('tr')}${live && !d.tek ? S.ds === 'L' ? ', sol taraf' : ', sağ taraf' : ''}`; if (ui.deg.textContent !== t) ui.deg.textContent = t;
+}
+function feel(res, t) { // kamerada son yarım saniyenin baskın hareketi
+  if (!pln() || S.src === 'demo') { S.det = null; S.lh = []; return; } if (!S.seen || t - (S.ft ?? t) > .5) S.t0 = t; S.ft = t; S.t0 ??= t; if (t - S.t0 < 2) { S.lh = []; S.det = null; return; } /* süzgeçler otursun */ const c = o => ({ ...o }), h = S.lh ||= []; h.push({ t, R: c(res.R), L: c(res.L) }); while (h.length && t - h[0].t > .55) h.shift(); if (S.act || S.quiz) { S.det = null; return; }
+  const d = detect(h, res.ok); if (d && (!S.det || d.id === S.det.id || t - S.det.t > .8 || d.x > S.det.x * 1.5)) S.det = { ...d, t }; else if (S.det && t - S.det.t > 2.5) S.det = null;
+}
 function meters(t) {
+  if (pln()) return metersP();
   if (!ui.rows) return; const w = world(), d = w.by.get(S.act); const vs = [];
   for (const r of ui.rows) { const v = w.val[S.act + r.k]; if (!v) continue; const ok = v.ok && (S.src === 'demo' || S.seen); vs.push([v, r.k]); r.i.style.width = ok ? Math.round(v.x * 100) + '%' : '0'; const s = !ok ? 'Görünmüyor' : v.v > .07 ? 'Kısalıyor' : v.v < -.07 ? 'Uzuyor' : 'Sabit'; if (r.st.textContent !== s) r.st.textContent = s; }
   if (w.res) { const ks = Object.keys(d.t), f = (A, k) => k === 'opp' ? '%' + Math.round(A[k]) : Math.round(A[k]) + '°'; ui.ang.textContent = ks.map(k => ANGLE[k] + ': ' + (S.mode === 'hand' ? f(w.res, k) : 'sağ ' + f(w.res.R, k) + ', sol ' + f(w.res.L, k))).join('; '); }
@@ -145,22 +196,25 @@ function meters(t) {
 function list() {
   const box = $('list'), w = world(), norm = s => s.toLocaleLowerCase('tr').replace(/[ıi̇]/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), q = norm($('q').value.trim()), g = new Map(); box.replaceChildren();
   for (const d of w.data) if (!q || norm(d.la + ' ' + d.tr + ' ' + d.g).includes(q)) { if (!g.has(d.g)) g.set(d.g, []); g.get(d.g).push(d); }
-  for (const [n, ds] of g) { const hepsi = bone() && !S.quiz && ds.length > 1 && ds.every(d => sel().has(d.id)); box.append(el('h3', {}, n, ...(bone() && ds.length > 1 ? [el('button', { className: 'grp', textContent: hepsi ? 'Kaldır' : 'Tümünü seç', ariaLabel: n + (hepsi ? ': seçimi kaldır' : ': tümünü seç'), onclick: () => { if (S.quiz) return; for (const d of ds) hepsi ? sel().delete(d.id) : sel().add(d.id); S.act = hepsi ? null : ds[0].id; phase = 0; view(!hepsi && !!ds[0].arka, hepsi ? undefined : ds[0]); list(); info(); save(); } })] : []))); for (const d of ds) { const c = el('input', { type: 'checkbox', checked: sel().has(d.id), id: 'c-' + d.id, onchange: () => pick(d.id, c.checked) }); box.append(el('label', {}, c, el('span', {}, d.tr, el('small', { textContent: d.la })), ...(known.has(key(d.id)) ? [el('b', { className: 'kn', textContent: 'Öğrenildi' })] : []))); } }
-  if (!g.size) box.append(el('p', { textContent: bone() ? 'Bu adla kemik bulunamadı.' : 'Bu adla kas bulunamadı.' }));
+  for (const [n, ds] of g) { const pk = pln() && ds[0].pl, hepsi = bone() && !S.quiz && ds.length > 1 && ds.every(d => sel().has(d.id)); box.append(el('h3', pk ? { style: 'color:' + PL[pk].renk } : {}, pk ? `${n}, ${PL[pk].ek.toLowerCase()}` : n, ...(bone() && ds.length > 1 ? [el('button', { className: 'grp', textContent: hepsi ? 'Kaldır' : 'Tümünü seç', ariaLabel: n + (hepsi ? ': seçimi kaldır' : ': tümünü seç'), onclick: () => { if (S.quiz) return; for (const d of ds) hepsi ? sel().delete(d.id) : sel().add(d.id); S.act = hepsi ? null : ds[0].id; phase = 0; view(!hepsi && !!ds[0].arka, hepsi ? undefined : ds[0]); list(); info(); save(); } })] : []))); for (const d of ds) { const c = el('input', { type: 'checkbox', checked: sel().has(d.id), id: 'c-' + d.id, onchange: () => pick(d.id, c.checked) }); box.append(el('label', {}, c, el('span', {}, pk && !d.m ? 'Düzlemin kendisi' : d.tr, el('small', { textContent: pk ? d.m ? `${d.eklem}: ${d.dof[0].toLocaleLowerCase('tr') + d.dof.slice(1)}` : 'Düzlem, eksen ve birleşik örnek' : d.la })), ...(known.has(key(d.id)) ? [el('b', { className: 'kn', textContent: 'Öğrenildi' })] : []))); } }
+  if (!g.size) box.append(el('p', { textContent: pln() ? 'Bu adla hareket bulunamadı.' : bone() ? 'Bu adla kemik bulunamadı.' : 'Bu adla kas bulunamadı.' }));
 }
-const known = new Set(), key = id => S.mode + (bone() ? 'B' : '') + ':' + id;
-function save() { try { localStorage.setItem('kasaynasi', JSON.stringify({ hand: [...S.sel.hand], body: [...S.sel.body], handB: [...S.sel.handB], bodyB: [...S.sel.bodyB], layer: S.layer, known: [...known] })); } catch {} }
+const known = new Set(), key = id => S.mode + suf() + ':' + id;
+function save() { try { localStorage.setItem('kasaynasi', JSON.stringify({ hand: [...S.sel.hand], body: [...S.sel.body], handB: [...S.sel.handB], bodyB: [...S.sel.bodyB], bodyD: [...S.sel.bodyD], layer: S.layer, known: [...known] })); } catch {} }
 function pick(id, on) {
-  if (S.quiz) return; on ? sel().add(id) : sel().delete(id); if (on) { S.act = id; phase = 0; const d = world().by.get(id); if (bone() || S.mode === 'body') view(!!d.arka, d); else if (S.src === 'demo') view(!!d.arka); }
+  if (S.quiz) return; if (pln() && on) { sel().clear(); for (const c of $('list').querySelectorAll('input')) c.checked = false; } on ? sel().add(id) : sel().delete(id); if (on) { S.act = id; phase = 0; const d = world().by.get(id); if (bone() || pln() || S.mode === 'body') view(!!d.arka, d); else if (S.src === 'demo') view(!!d.arka); }
   const c = $('c-' + id); if (c) c.checked = on; info(); save();
 }
 const OFF = { curl: -.75, hammer: -.75, front: -.6, ext: .7, squat: -.75, kick: -1, knee: -.9, legcurl: .8, calf: .6, dorsi: -.6, rot: 0, fly: -.3 };
-function view(back, d) { S.yaw = (back ? Math.PI : 0) + (S.mode === 'body' && S.src === 'demo' && d ? OFF[d.demo] || 0 : 0); S.pitch = 0; if (bone() && d && S.src === 'demo') { if (d.y !== undefined) S.yaw = d.y; S.pitch = d.p || 0; } $('turn').textContent = Math.cos(S.yaw) < 0 ? 'Önünü çevir' : 'Arkasını çevir'; }
+function view(back, d) { S.yaw = (back ? Math.PI : 0) + (S.mode === 'body' && S.src === 'demo' && d ? OFF[d.demo] || 0 : 0); S.pitch = 0; if (!d && pln() && S.src === 'demo') { S.yaw += -.6; S.pitch = -.25; } if ((bone() || pln()) && d && S.src === 'demo') { if (d.y !== undefined) S.yaw = d.y; S.pitch = d.p || 0; } $('turn').textContent = Math.cos(S.yaw) < 0 ? 'Önünü çevir' : 'Arkasını çevir'; }
 
 /* ---------- gösterim, takip ---------- */
 let phase = 0, tr = {}, vision, stream, lastV = -1, busy = false;
 function demo(t, dt) {
   const w = world(), d = w.by.get(S.quiz ? [...S.quiz.show || []][0] : S.act), n = d?.demo || (S.mode === 'hand' ? 'fist' : 'squat'); phase += calm ? 0 : dt; const k = calm ? .5 : .5 - .5 * Math.cos(phase * 1.7);
+  if (pln() && S.mode === 'body') { const base = { el: 12, elb: 6, pron: 5, hipA: 4 }, ok = Array(33).fill(1); if (!d) { S.dv = undefined; S.dd = 0; return w.rig.solve(bodyPoints(w.rig, base), ok, false); }
+    const v = d.r[0] + (d.r[1] - d.r[0]) * k; S.dv = v; S.dd = calm ? 0 : Math.sign(Math.sin(phase * 1.7)); const o = w.rig.solve(bodyPoints(w.rig, { ...base, ...d.pose(v) }), ok, false);
+    if (d.post) { const [bs, ax, sg] = d.post, c = jointAt(d, V3()), T = new THREE.Matrix4().makeTranslation(c.x, c.y, c.z).multiply(new THREE.Matrix4().makeRotationAxis(V3(ax === 'x' ? 1 : 0, ax === 'y' ? 1 : 0, ax === 'z' ? 1 : 0), sg * v * Math.PI / 180)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)); for (const b of bs) w.rig.mats[b].premultiply(T); } return o; }
   if (bone()) { w.group.scale.x = 1; return S.mode === 'hand' ? w.rig.solve(handPoints(w.rig, { yaw: -8, sp: 9, m: 5, pi: 8, d: 5, tr: 46 }), false) : w.rig.solve(bodyPoints(w.rig, { el: 14, pron: 20, elb: 8, hipA: 4 }), Array(33).fill(1), false); }
   if (S.mode === 'hand') { const p = HDEMO[n](k); w.group.scale.x = 1; return w.rig.solve(handPoints(w.rig, { yaw: -14, pitch: -6, ...p }), false); }
   return w.rig.solve(bodyPoints(w.rig, { el: 14, pron: 60, hipA: 4, ...BDEMO[n](k) }), Array(33).fill(1), false);
@@ -177,11 +231,14 @@ function track(t) {
   if (w.tag !== tag || !S.seen) { w.sm.x = null; w.tag = tag; } S.seen = true;
   if (S.mode === 'hand') { // Aynalanmamış görüntüde etiket gerçek eli verir. Tek karelik yanlış etiketler eli çevirmesin diye oylama yapılır.
     const h = (r.handedness || r.handednesses)[0][0]; const vote = (h.categoryName === 'Left' ? 1 : -1) * (h.score - .4); if (fresh) w.hv = vote * 20; w.hv = Math.max(-12, Math.min(12, w.hv + vote)); let left = S.left; if (S.side !== 'auto') left = S.side === 'L'; else if (fresh || Math.abs(w.hv) > 4) left = w.hv > 0; if (left !== S.left) { S.left = left; w.sm.x = null; } if ((h.categoryName === 'Left') !== left) for (const p of src) p.z *= -1; /* yanlış el varsayımında derinlik ters okunur */ const P = w.sm.run(src, t, S.ar ? vw * .15 : 90); if (left) for (const p of P) p.x *= -1; w.group.scale.x = left ? -1 : 1; return w.rig.solve(P, S.ar); }
-  return w.rig.solve(w.sm.run(src, t, S.ar ? vh * .3 : 500), L.map(p => p.visibility ?? 1), S.ar);
+  const vis = L.map(p => p.visibility ?? 1), res = w.rig.solve(w.sm.run(src, t, S.ar ? vh * .3 : 500), vis, S.ar); if (!S.ar) return res;
+  w.rigA ||= new BodyRig(w.meta.joints, w.meta.midx); w.smA ||= new Smooth(1.3, 4); if (fresh) w.smA.x = null; // çizim görüntüye oturur, açılar 3B noktalardan gelir
+  return w.rigA.solve(w.smA.run(r.worldLandmarks[0].map(p => V3(p.x * 1000, -p.y * 1000, -p.z * 1000)), t, 500), vis, false);
 }
 const status = s => { if ($('status').textContent !== s) $('status').textContent = s; };
 function statusNow() {
-  if (busy) return; if (S.src === 'demo') { const d = world().by.get(S.act); return status(S.quiz ? (S.quiz.card ? 'Ezber kartları' : 'Tanıma testi') : bone() ? d ? d.tr : 'İskelet. Kendi hareketiniz için kamerayı açın.' : d?.demo ? 'Örnek hareket: ' + d.tr : 'Örnek hareket. Kendi hareketiniz için kamerayı açın.'); }
+  if (busy) return; if (S.src === 'demo') { const d = world().by.get(S.act); return status(S.quiz ? (S.quiz.card ? 'Ezber kartları' : 'Tanıma testi') : pln() ? d?.m ? `${d.eklem}: ${(S.dd < 0 ? d.B : d.A).toLocaleLowerCase('tr')}` : d ? d.tr : '3 düzlem ve 3 eksen' : bone() ? d ? d.tr : 'İskelet. Kendi hareketiniz için kamerayı açın.' : d?.demo ? 'Örnek hareket: ' + d.tr : 'Örnek hareket. Kendi hareketiniz için kamerayı açın.'); }
+  if (pln() && S.seen && !S.act) { const m = S.det && world().by.get(S.det.id); return status(m ? `${PL[m.pl].ad}: ${{ R: 'sağ ', L: 'sol ' }[S.det.side] || ''}${m.eklem.toLocaleLowerCase('tr')}, ${m[S.det.dir].toLocaleLowerCase('tr')}` : 'Hareket edin, düzlemi söyleyeyim'); }
   status(S.seen ? (S.mode === 'hand' ? (S.left ? 'Sol el izleniyor' : 'Sağ el izleniyor') : world().res?.ok?.trunk > .5 ? 'Vücut izleniyor' : 'Vücut kısmen görünüyor, biraz geri çekilin') : S.mode === 'hand' ? 'Elinizi kameraya gösterin' : 'Kameranın karşısına geçin');
 }
 const flag = v => { try { v ? sessionStorage.setItem('kasaynasi-izin', v + ' ' + Date.now()) : sessionStorage.removeItem('kasaynasi-izin'); } catch {} };
@@ -195,34 +252,42 @@ async function start(kind, file) {
 }
 function stop() { stream?.getTracks().forEach(t => t.stop()); stream = null; video.pause(); if (video.src) URL.revokeObjectURL(video.src); video.removeAttribute('src'); video.srcObject = null; S.src = 'demo'; S.ar = false; S.seen = false; $('turn').hidden = false; $('ar').setAttribute('aria-pressed', false); $('ar').hidden = $('flipcam').hidden = $('side').hidden = true; $('cam').textContent = 'Kamerayı aç'; busy = false; }
 async function mode(m) {
-  busy = true; try { const w = await loadWorld(m); if (S.quiz) endQuiz(); if (S.src !== 'demo') await tracker(m); for (const k in W) W[k].group.visible = k === m; S.mode = m; S.act = null; S.seen = false; S.zoom = 1; first = true; phase = 0; view(false); w.sm.x = null; for (const k of ['hand', 'body']) $('m-' + k).setAttribute('aria-pressed', k === m); $('q').value = ''; $('side').hidden = S.src === 'demo' || m !== 'hand'; list(); info(); busy = false; } catch (e) { console.error(e); status('Model yüklenemedi. Sayfayı yenileyin.'); }
+  busy = true; try { const w = await loadWorld(m); if (S.quiz) endQuiz(); if (S.src !== 'demo') await tracker(m); for (const k in W) W[k].group.visible = k === m; S.mode = m; S.act = null; S.seen = false; S.zoom = 1; first = true; phase = 0; view(false); w.sm.x = null; for (const k of ['hand', 'body']) $('m-' + k).setAttribute('aria-pressed', k === m); $('q').value = ''; $('side').hidden = S.src === 'demo' || m !== 'hand'; list(); info(); if (pln()) { const d = w.by.get(S.act); if (d) view(false, d); } busy = false; } catch (e) { console.error(e); status('Model yüklenemedi. Sayfayı yenileyin.'); }
 }
 
 /* ---------- tanıma testi ---------- */
 const TAP = { hand: ['apb', 'adp', 'adm', 'di'], body: ['pecmaj', 'delt_a', 'delt_m', 'bic', 'tri', 'rectab', 'extob', 'recfem', 'vlat', 'vmed', 'gmax', 'gastro', 'tibant', 'trap', 'lat'] };
 const qb = $('quizbox'), rnd = a => a[Math.floor(Math.random() * a.length)];
 function ask() {
+  if (pln()) return askP();
   const w = world(), q = S.quiz, tap = q.n % 3 === 2, pool = tap ? w.data.filter(d => bone() ? !/^(sfenoid|etmoid|lakrimal|palatin|konka|vomer|disk|aksis|c[3-6]|t([2-9]|1[01])|l[2-4])$/.test(d.id) : TAP[S.mode].includes(d.id)) : w.data; let d; do d = rnd(pool); while (d.id === q.last); q.last = d.id; q.n++; q.d = d; q.tap = tap; q.done = false; q.show = tap ? null : new Set([d.id]); phase = 0; view(tap ? false : !!d.arka, tap ? null : d);
   const same = w.data.filter(x => x !== d && x.g === d.g), rest = w.data.filter(x => x !== d && x.g !== d.g), opts = [d]; while (opts.length < 4) { const src = same.length && opts.length < 3 ? same : rest; opts.push(...src.splice(Math.floor(Math.random() * src.length), 1)); } opts.sort(() => Math.random() - .5);
   const box = qb; box.replaceChildren(el('p', { textContent: tap ? `Modelde bulun ve dokunun: ${d.tr}` : bone() ? 'Parlayan kemik hangisi?' : 'Parlayan kas hangisi?' }), el('div', {}, ...(tap ? [] : opts.map(o => el('button', { textContent: o.tr, onclick: e => answer(o, e.target) })))), el('div', { style: 'margin-top:8px' }, el('button', { className: 'aux', textContent: 'Geç', onclick: ask }), el('button', { className: 'aux', textContent: 'Testi bitir', onclick: endQuiz }), el('span', { style: 'align-self:center;margin-left:auto', textContent: `Doğru: ${q.ok} / ${q.tot}` })));
 }
-function answer(o, b) { const q = S.quiz; if (q.done) return; q.done = true; q.tot++; const ok = o === q.d; if (ok) q.ok++; const bs = [...qb.querySelectorAll('div:nth-of-type(1) button')]; if (b) { b.className = ok ? 'ok' : 'no'; bs.find(x => x.textContent === q.d.tr).className = 'ok'; } q.show = new Set([q.d.id]); if (q.tap) view(!!q.d.arka, q.d); qb.firstChild.textContent = (ok ? 'Doğru. ' : q.tap ? `Bu ${o.tr}. Aranan parlıyor: ` : 'Yanlış. ') + `${q.d.tr}: ${q.d.f}`; qb.lastChild.firstChild.textContent = 'Sonraki'; qb.lastChild.lastChild.textContent = `Doğru: ${q.ok} / ${q.tot}`; }
+const AXQ = Object.keys(PL).map(k => ({ pl: k, tr: PL[k].ek, f: PL[k].ek2 + '. ' + PL[k].ad + 'e diktir.' })); for (const a of AXQ) a.f = a.f.replace(/^./, c => c.toLocaleUpperCase('tr'));
+function askP() { // sırayla ad, düzlem, eksen sorulur
+  const w = world(), q = S.quiz, all = w.data.filter(d => d.m); let m; do m = rnd(all); while (m.id === q.last); q.last = m.id; const t = q.n++ % 3; q.tap = false; q.keep = true; q.done = false; q.show = new Set([m.id]); phase = 0; view(false, m);
+  const three = t === 1 ? w.data.filter(d => !d.m) : AXQ, near = mix(all.filter(x => x !== m && x.eklem === m.eklem)).slice(0, 2), opts = t ? three : mix([m, ...near, ...mix(all.filter(x => x !== m && !near.includes(x))).slice(0, 3 - near.length)]); q.d = t ? three.find(x => x.pl === m.pl) : m;
+  qb.replaceChildren(el('p', { textContent: t === 0 ? 'Bu hareketin adı ne?' : `${m.tr} ${t === 1 ? 'hangi düzlemde olur?' : 'hangi eksen çevresinde olur?'}` }), el('div', {}, ...opts.map(o => el('button', { textContent: o.tr, onclick: e => answer(o, e.target) }))), el('div', { style: 'margin-top:8px' }, el('button', { className: 'aux', textContent: 'Geç', onclick: ask }), el('button', { className: 'aux', textContent: 'Testi bitir', onclick: endQuiz }), el('span', { style: 'align-self:center;margin-left:auto', textContent: `Doğru: ${q.ok} / ${q.tot}` })));
+}
+function answer(o, b) { const q = S.quiz; if (q.done) return; q.done = true; q.tot++; const ok = o === q.d; if (ok) q.ok++; const bs = [...qb.querySelectorAll('div:nth-of-type(1) button')]; if (b) { b.className = ok ? 'ok' : 'no'; bs.find(x => x.textContent === q.d.tr).className = 'ok'; } if (!q.keep) q.show = new Set([q.d.id]); if (q.tap) view(!!q.d.arka, q.d); qb.firstChild.textContent = (ok ? 'Doğru. ' : q.tap ? `Bu ${o.tr}. Aranan parlıyor: ` : 'Yanlış. ') + `${q.d.tr}: ${q.d.f}`; qb.lastChild.firstChild.textContent = 'Sonraki'; qb.lastChild.lastChild.textContent = `Doğru: ${q.ok} / ${q.tot}`; }
 function endQuiz() { S.quiz = null; qb.hidden = true; stage.append(qb); for (const i of ['quiz', 'cards']) $(i).setAttribute('aria-pressed', false); list(); info(); }
 
 /* ---------- ezber kartları ---------- */
 const mix = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
-function deal(g) { const q = S.quiz, all = world().data.filter(d => !g || d.g === g); q.group = g; q.all = all; q.deck = mix(all.filter(d => !known.has(key(d.id)))); card(); }
+function deal(g) { const q = S.quiz, all = world().data.filter(d => (!g || d.g === g) && (!pln() || d.m)); q.group = g; q.all = all; q.deck = mix(all.filter(d => !known.has(key(d.id)))); card(); }
 function card() {
   const w = world(), q = S.quiz, d = q.d = q.deck[0], pickG = el('select', { id: 'group', ariaLabel: 'Çalışılacak grup', onchange: e => deal(e.target.value) }, el('option', { value: '', textContent: 'Hepsi' }), ...[...new Set(w.data.map(d => d.g))].map(g => el('option', { value: g, textContent: g }))); pickG.value = q.group || '';
   const foot = () => el('div', { style: 'margin-top:8px' }, pickG, el('button', { className: 'aux', textContent: 'Bitir', onclick: endQuiz }), el('span', { style: 'align-self:center;margin-left:auto', textContent: `Öğrenilen: ${q.all.filter(d => known.has(key(d.id))).length} / ${q.all.length}` }));
   if (!d) { q.show = null; view(false); qb.replaceChildren(el('p', { textContent: 'Bu destedeki her şeyi öğrendiniz.' }), el('div', {}, el('button', { textContent: 'Baştan çalış', onclick: () => { for (const x of q.all) known.delete(key(x.id)); save(); deal(q.group); } })), foot()); return; }
-  q.show = new Set([d.id]); phase = 0; view(!!d.arka, d);
+  q.show = new Set([d.id]); q.rev = false; phase = 0; view(!!d.arka, d);
   const next = ok => { q.deck.shift(); if (ok) known.add(key(d.id)); else q.deck.splice(Math.min(3, q.deck.length), 0, d); save(); card(); };
-  qb.replaceChildren(el('p', { textContent: bone() ? 'Bu hangi kemik?' : 'Bu hangi kas?' }), el('div', {}, el('button', { textContent: 'Adını göster', onclick: () => qb.replaceChildren(el('p', {}, d.tr, el('small', { textContent: d.la })), el('div', { className: 'txt', textContent: d.ip || d.f }), el('div', {}, el('button', { textContent: 'Tekrar sor', onclick: () => next(false) }), el('button', { className: 'ok', textContent: 'Biliyorum', onclick: () => next(true) })), foot()) })), foot());
+  qb.replaceChildren(el('p', { textContent: pln() ? 'Bu hangi hareket? Düzlemi ve ekseni ne?' : bone() ? 'Bu hangi kemik?' : 'Bu hangi kas?' }), el('div', {}, el('button', { textContent: 'Adını göster', onclick: () => (q.rev = true) && qb.replaceChildren(el('p', {}, d.tr, el('small', { textContent: d.la })), el('div', { className: 'txt', textContent: d.ip || d.f }), el('div', {}, el('button', { textContent: 'Tekrar sor', onclick: () => next(false) }), el('button', { className: 'ok', textContent: 'Biliyorum', onclick: () => next(true) })), foot()) })), foot());
 }
 $('cards').onclick = () => { const on = S.quiz?.card; if (S.quiz) endQuiz(); if (on) return; S.quiz = { card: true }; qb.hidden = false; $('cards').setAttribute('aria-pressed', true); info(); if (innerWidth <= 860) $('info').append(qb); deal(''); };
-function layer(l) { if (S.quiz) endQuiz(); S.layer = l; S.act = null; $('q').value = ''; for (const k of ['kas', 'kemik']) $('l-' + k).setAttribute('aria-pressed', k === l); $('q').placeholder = l === 'kas' ? 'Ad yazın: pazı, triceps…' : 'Ad yazın: femur, kaval…'; $('find').textContent = l === 'kas' ? 'Kas seçin' : 'Kemik seçin'; $('solo').textContent = l === 'kas' ? 'Diğer kasları gizle' : 'Diğer kemikleri gizle'; view(false); phase = 0; if (world()) { list(); info(); const d = world().by.get(S.act); if (d) view(!!d.arka, d); } save(); }
-$('l-kas').onclick = () => layer('kas'); $('l-kemik').onclick = () => layer('kemik');
+const LT = { kas: ['Ad yazın: pazı, triceps…', 'Kas seçin', 'Diğer kasları gizle'], kemik: ['Ad yazın: femur, kaval…', 'Kemik seçin', 'Diğer kemikleri gizle'], duzlem: ['Ad yazın: omuz, fleksiyon…', 'Hareket seçin', ''] };
+function layer(l) { if (S.quiz) endQuiz(); S.layer = l; S.act = null; S.det = null; $('q').value = ''; for (const k in LT) $('l-' + k).setAttribute('aria-pressed', k === l); [$('q').placeholder, $('find').textContent, $('solo').textContent] = LT[l]; $('solo').hidden = $('bolge').hidden = l === 'duzlem'; phase = 0; if (l === 'duzlem' && world() && S.mode !== 'body') { save(); return mode('body'); } view(false); if (world()) { list(); info(); const d = world().by.get(S.act); if (d) view(!!d.arka, d); } save(); }
+$('l-kas').onclick = () => layer('kas'); $('l-kemik').onclick = () => layer('kemik'); $('l-duzlem').onclick = () => layer('duzlem');
 
 /* ---------- olaylar ---------- */
 $('m-hand').onclick = () => mode('hand'); $('m-body').onclick = () => mode('body'); $('cam').onclick = () => S.src === 'demo' && !stream ? start('cam') : stop(); $('file').onchange = e => { const f = e.target.files[0]; if (f) start('file', f); e.target.value = ''; };
@@ -230,7 +295,7 @@ $('flipcam').onclick = () => { S.facing = S.facing === 'user' ? 'environment' : 
 $('ar').onclick = () => { S.ar = !S.ar; $('ar').setAttribute('aria-pressed', S.ar); $('turn').hidden = S.ar; if (!S.ar) first = true; else view(false); };
 $('turn').onclick = () => view(Math.cos(S.yaw) > 0); $('names').onclick = () => { S.names = !S.names; $('names').setAttribute('aria-pressed', S.names); }; $('solo').onclick = () => { S.solo = !S.solo; $('solo').setAttribute('aria-pressed', S.solo); };
 const sideText = () => { $('side').textContent = { auto: 'El: otomatik', R: 'El: sağ', L: 'El: sol' }[S.side]; }; $('side').onclick = () => { S.side = { auto: 'R', R: 'L', L: 'auto' }[S.side]; sideText(); };
-$('q').oninput = list; $('clear').onclick = () => { sel().clear(); S.act = null; list(); info(); }; $('quiz').onclick = () => { const on = S.quiz && !S.quiz.card; if (S.quiz) endQuiz(); if (on) return; S.quiz = { n: 0, ok: 0, tot: 0 }; qb.hidden = false; $('quiz').setAttribute('aria-pressed', true); info(); if (innerWidth <= 860) $('info').append(qb); ask(); };
+$('q').oninput = list; $('clear').onclick = () => { sel().clear(); S.act = null; if (pln() && S.src === 'demo') view(false); list(); info(); save(); }; $('quiz').onclick = () => { const on = S.quiz && !S.quiz.card; if (S.quiz) endQuiz(); if (on) return; S.quiz = { n: 0, ok: 0, tot: 0 }; qb.hidden = false; $('quiz').setAttribute('aria-pressed', true); info(); if (innerWidth <= 860) $('info').append(qb); ask(); };
 const ptr = new Map(); let moved = 0, pinch = 0; const gl = $('gl');
 gl.onpointerdown = e => { gl.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; pinch = 0; };
 gl.onpointermove = e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.abs(dx) + Math.abs(dy); ptr.set(e.pointerId, [e.clientX, e.clientY]);
@@ -238,6 +303,7 @@ gl.onpointermove = e => { const p = ptr.get(e.pointerId); if (!p) return; const 
 gl.onpointercancel = e => ptr.delete(e.pointerId); gl.onpointerup = e => { ptr.delete(e.pointerId); if (moved < 8) tap(e); };
 gl.addEventListener('wheel', e => { e.preventDefault(); S.zoom = Math.min(4, Math.max(.5, S.zoom * Math.exp(-e.deltaY * .001))); }, { passive: false });
 function tap(e) {
+  if (pln()) return;
   const r = gl.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, rc = new THREE.Raycaster(), w = world(); scene.updateMatrixWorld(); rc.setFromCamera(new THREE.Vector2(mirrored() ? -x : x, 1 - (e.clientY - r.top) / r.height * 2), camera); if (S.ar) rc.ray.origin.addScaledVector(rc.ray.direction, -20000);
   const ms = [...new Set([...w.items.values()].flat().filter(m => m.visible).concat(w.bones.filter(m => m.visible)))]; for (const m of ms) { m.boundingSphere = null; m.boundingBox = null; } const hit = rc.intersectObjects(ms, false)[0], id = hit?.object.userData.id; if (!id || w.items.get(id)?.includes(hit.object) !== true) return;
   if (S.quiz) { if (S.quiz.tap && !S.quiz.card) answer(w.by.get(id)); return; } pick(id, !sel().has(id)); if (sel().has(id)) $('c-' + id)?.scrollIntoView({ block: 'nearest' });
@@ -247,9 +313,9 @@ addEventListener('visibilitychange', () => { last = 0; });
 /* ---------- döngü ---------- */
 let last = 0; function loop(ms) {
   requestAnimationFrame(loop); const t = ms / 1000, dt = last ? Math.min(.1, t - last) : .016; last = t; const w = world(); if (!w) return; layout();
-  const live = S.src !== 'demo'; let r = null; try { r = live ? (busy ? null : track(t)) : demo(t, dt); } catch (e) { console.error(e); } if (r) measure(r, t);
-  w.group.visible = !live || S.seen; w.skel.update(); scene.updateMatrixWorld(); frame3D(dt); scene.updateMatrixWorld(); paint(); ren.render(scene, camera); labels(); meters(t); statusNow();
+  const live = S.src !== 'demo'; let r = null; try { r = live ? (busy ? null : track(t)) : demo(t, dt); } catch (e) { console.error(e); } if (r) { measure(r, t); feel(r, t); }
+  w.group.visible = !live || S.seen; w.skel.update(); scene.updateMatrixWorld(); planes(); frame3D(dt); scene.updateMatrixWorld(); paint(); ren.render(scene, camera); labels(); meters(t); statusNow();
 }
-try { const s = JSON.parse(localStorage.getItem('kasaynasi')); if (s) { for (const [k, D] of [['hand', HAND], ['body', BODY], ['handB', HANDB], ['bodyB', BODYB]]) S.sel[k] = new Set((s[k] || []).filter(i => D.some(d => d.id === i))); for (const i of s.known || []) known.add(i); if (s.layer === 'kemik') S.layer = 'kemik'; } } catch {}
+try { const s = JSON.parse(localStorage.getItem('kasaynasi')); if (s) { for (const [k, D] of [['hand', HAND], ['body', BODY], ['handB', HANDB], ['bodyB', BODYB], ['bodyD', MOVES]]) S.sel[k] = new Set((s[k] || []).filter(i => D.some(d => d.id === i))); for (const i of s.known || []) known.add(i); if (/^(kemik|duzlem)$/.test(s.layer)) S.layer = s.layer; } } catch {}
 let back = null; try { const [m, t] = (sessionStorage.getItem('kasaynasi-izin') || '').split(' '); if (m && Date.now() - t < 60000) back = m; } catch {} flag(null);
-window.__S = S; layer(S.layer); await mode(back || 'hand'); if (back) { busy = true; status('İzin verildiyse “Kamerayı aç” düğmesine bir kez daha basın.'); setTimeout(() => { if (S.src === 'demo') busy = false; }, 12000); } requestAnimationFrame(loop);
+window.__S = S; layer(S.layer); await mode(S.layer === 'duzlem' ? 'body' : back || 'hand'); if (back) { busy = true; status('İzin verildiyse “Kamerayı aç” düğmesine bir kez daha basın.'); setTimeout(() => { if (S.src === 'demo') busy = false; }, 12000); } requestAnimationFrame(loop);

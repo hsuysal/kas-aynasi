@@ -117,7 +117,7 @@ export class BodyRig {
       let Rhu = Rt.clone().multiply(sw); const a0 = orth(V(-1), d0), fl = ang(u, f); A.elb = fl;
       const w = foreOK ? sstep(20, 45, fl) : 0;
       if (w > 0) { const t = clamp(signed(a0.clone().applyQuaternion(Rhu), cross(u, f).normalize(), u), -1.9, 1.9); st.tw += (t - st.tw) * w * .5; } else st.tw *= .97;
-      A.rot = sg * st.tw * D; out.ok['rot' + S] = w > .3 ? 1 : 0;
+      A.rot = -sg * st.tw * D; out.ok['rot' + S] = w > .3 ? 1 : 0;
       Rhu = axisQ(u, st.tw).multiply(Rhu);
       const len = (a, b, i, j) => ar ? clamp(P[a].distanceTo(P[b]) / (J[i].distanceTo(J[j]) * s), .15, 1.6) : 1;
       bone(M[o + 1], shP, Rhu, J.shoulder, s, d0, armOK ? len(sh, el, 'shoulder', 'elbow') : 1);
@@ -168,18 +168,18 @@ export function handPoints(rig, p) { // p: derece; m,pi,d: parmak bükülmesi, s
 }
 export function bodyPoints(rig, p) { // açılar iki taraf için aynı; tek taraf: p.R / p.L ile ezilir
   const P = Array.from({ length: 33 }, () => V()), JR = rig.J.R, JL = rig.J.L, X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
-  const pq = axisQ(X, (p.lean || 0) / D), tq = pq.clone().multiply(axisQ(Z, -(p.side || 0) / D)).multiply(axisQ(Y, (p.twist || 0) / D)), hipW = rig.hip0, hq = tq.clone().multiply(axisQ(Y, (p.head || 0) / D)).multiply(axisQ(Z, -(p.tilt || 0) / D));
+  const pq = axisQ(X, (p.lean || 0) / D), tq = pq.clone().multiply(axisQ(Z, -(p.side || 0) / D)).multiply(axisQ(Y, (p.twist || 0) / D)).multiply(axisQ(X, (p.bend || 0) / D)), hipW = rig.hip0, hq = tq.clone().multiply(axisQ(Y, (p.head || 0) / D)).multiply(axisQ(Z, -(p.tilt || 0) / D)).multiply(axisQ(X, (p.nod || 0) / D));
   const tp = v => sub(v, hipW).applyQuaternion(tq);
   const nk = tp(JR.neck); P[7] = V(75, 110, 10).applyQuaternion(hq).add(nk); P[8] = V(-75, 110, 10).applyQuaternion(hq).add(nk); P[0] = V(0, 88, 112).applyQuaternion(hq).add(nk);
   for (const S of ['R', 'L']) {
     const a = { ...p, ...(p[S] || {}) }, J = rig.J[S], sg = S === 'R' ? -1 : 1, [sh, el, wr, ix, pk, hp, kn, an, he, to] = LM[S];
     P[sh] = tp(J.shoulder); P[hp] = sub(J.hip, hipW).applyQuaternion(pq);
     const e = (a.el ?? 10) / D, az = (a.az ?? 0) / D, lu = V(sg * Math.sin(e) * Math.cos(az), -Math.cos(e), Math.sin(e) * Math.sin(az)), sw = fromTo(V(0, -1), lu);
-    const fw = Z.clone().applyQuaternion(axisQ(V(0, -1), sg * (a.rot || 0) / D)).applyQuaternion(sw), fl = (a.elb ?? 8) / D, f = lu.clone().multiplyScalar(Math.cos(fl)).addScaledVector(fw, Math.sin(fl)).normalize();
+    const fw = Z.clone().applyQuaternion(axisQ(V(0, -1), -sg * (a.rot || 0) / D)).applyQuaternion(sw), fl = (a.elb ?? 8) / D, f = lu.clone().multiplyScalar(Math.cos(fl)).addScaledVector(fw, Math.sin(fl)).normalize();
     P[el] = P[sh].clone().addScaledVector(lu.applyQuaternion(tq), 278); f.applyQuaternion(tq); P[wr] = P[el].clone().addScaledVector(f, 250);
     // el: avuç yönü pronasyona göre
     let th = cross(lu, fw.applyQuaternion(tq)).multiplyScalar(-sg); // supinasyonda başparmak dış yanda
-    th = orth(th, f).applyQuaternion(axisQ(f, sg * (a.pron ?? 70) / D)); const pal = cross(f, th).multiplyScalar(sg), hd = f.clone().applyQuaternion(axisQ(cross(f, pal).normalize(), (a.wr || 0) / D));
+    th = orth(th, f).applyQuaternion(axisQ(f, sg * (a.pron ?? 70) / D)); const pal = cross(f, th).multiplyScalar(sg), hd = f.clone().applyQuaternion(axisQ(cross(f, pal).normalize(), (a.wr || 0) / D)).addScaledVector(th, Math.tan((a.dev || 0) / D)).normalize();
     P[ix] = P[wr].clone().addScaledVector(hd, 90).addScaledVector(th, 32); P[pk] = P[wr].clone().addScaledVector(hd, 85).addScaledVector(th, -32);
     const hf = (a.hipF || 0) / D, ha = (a.hipA ?? 3) / D, k = (a.knee ?? 3) / D, t = V(sg * Math.sin(ha), -Math.cos(ha) * Math.cos(hf), Math.cos(ha) * Math.sin(hf)).applyQuaternion(pq), b = orth(V(0, 0, -1).applyQuaternion(pq).applyQuaternion(fromTo(V(0, -1).applyQuaternion(pq), t)), t);
     const s = t.clone().multiplyScalar(Math.cos(k)).addScaledVector(b, Math.sin(k)); P[kn] = P[hp].clone().addScaledVector(t, 424); P[an] = P[kn].clone().addScaledVector(s, 343);

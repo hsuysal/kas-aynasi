@@ -2,10 +2,10 @@
 
 Canlı sürüm: https://hsuysal.github.io/kas-aynasi/
 
-Kamerayla çalışan 3B kas ve kemik anatomisi uygulaması. Üstten Kas ya da Kemik seçilir; ezber kartları ve tanıma testi ikisinde de çalışır. Sunucu kodu yoktur; klasörü HTTPS veren herhangi bir statik barındırmaya (ör. GitHub Pages) koymak yeterlidir.
+Kamerayla çalışan 3B kas ve kemik anatomisi uygulaması. Üstten Kas, Kemik ya da Düzlem seçilir; ezber kartları ve tanıma testi üçünde de çalışır. Sunucu kodu yoktur; klasörü HTTPS veren herhangi bir statik barındırmaya (ör. GitHub Pages) koymak yeterlidir.
 Bilgisayarda denemek için: `python3 -m http.server 8000`, sonra `http://localhost:8000`. (Dosyaya çift tıklayarak açılmaz.)
 
-- `app.js` arayüz ve çizim, `rig.js` kamera noktalarından kemik ve açı hesabı, `data.js` kas bilgileri ve kas–eklem ilişkileri, `bones.js` kemik bilgileri
+- `app.js` arayüz ve çizim, `rig.js` kamera noktalarından kemik ve açı hesabı, `data.js` kas bilgileri ve kas–eklem ilişkileri, `bones.js` kemik bilgileri, `moves.js` düzlem, eksen ve hareketler
 - `data/` 3B modeller, `model/` MediaPipe takip modelleri, `lib/` three.js ve MediaPipe
 - `hazirlik/model_hazirla.py` BodyParts3D ağlarından `data/` üreten betik (içindeki yollar düzenlenmelidir)
 
