@@ -36,6 +36,7 @@ input[type=search]{font:inherit;color:var(--ink);background:#0f403d;border:1px s
 #list label{display:flex;gap:12px;align-items:center;min-height:44px;padding:4px 8px;margin:0 -8px;border-radius:8px;cursor:pointer;line-height:1.15}#list label:hover{background:#0f403d}
 #list input{appearance:none;flex:none;width:22px;height:22px;margin:0;border:2px solid var(--soft);border-radius:6px;cursor:pointer}#list input:checked{background:var(--red);border-color:var(--red);box-shadow:inset 0 0 0 3px var(--deep)}
 #list small{display:block;font-size:14.5px;font-style:italic;color:var(--soft)}
+#list h3{display:flex;align-items:center;justify-content:space-between;gap:8px}#list .grp{background:none;color:var(--ink);font-size:14px;font-weight:500;min-height:36px;padding:2px 8px;text-decoration:underline;text-underline-offset:3px}
 #list .kn{margin-left:auto;font-size:14px;color:var(--hi);font-weight:500}
 select{font:inherit;color:var(--deep);background:#d9e4dc;border:0;border-radius:8px;min-height:44px;padding:0 10px;max-width:230px}#quizbox p small{display:block;font-weight:500;font-style:italic;font-size:17px}#quizbox .txt{display:block;margin-bottom:10px}
 footer{border-top:1px solid var(--line);margin-top:20px;font-size:14px;color:var(--soft)}footer a{color:var(--ink)}

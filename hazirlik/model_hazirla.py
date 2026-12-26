@@ -71,7 +71,7 @@ CARP=[byname[x] for x in have.values() if x in('right scaphoid','right lunate','
 THUMB=['FMA24464','FMA24450','FMA24459']; RAD,ULN,HUM='FMA23464','FMA23467','FMA23130'
 def pts(ks): return np.concatenate([load(k)[0] for k in ks])
 # orta hatta tek olan (sola aynalanmayan) kemikler
-MID={'atlas','aksis','servikal','torakal','lomber','sakrum','disk','manubrium','sternum','ksifoid','frontal','oksipital','sfenoid','etmoid','vomer','mandibula','hiyoid'}
+MID={'atlas','aksis','sakrum','disk','manubrium','sternum','ksifoid','frontal','oksipital','sfenoid','etmoid','vomer','mandibula','hiyoid',*[f'c{i}' for i in range(3,8)],*[f't{i}' for i in range(1,13)],*[f'l{i}' for i in range(1,6)]}
 def write(out,parts,joints,nb,extra):
     V=np.concatenate([p['v'] for p in parts]); lo,hi=V.min(0),V.max(0)
     q=np.round((V-lo)/(hi-lo)*65535).astype('<u2')
@@ -151,8 +151,8 @@ def body():
     N=lambda *a:[byname[x] for x in a]; kik=[byname[f'right {x} costal cartilage'] for x in th[:7]]; ph=lambda f:'phalanx' in have[f]
     B=[('frontal',N('frontal bone'),'bas',2200),('pariyetal',R_('parietal bone'),'bas',1300),('temporal',R_('temporal bone'),'bas',1800),('oksipital',N('occipital bone'),'bas',2200),('sfenoid',N('sphenoid bone'),'bas',2600),('etmoid',N('ethmoid'),'bas',1200),
        ('nazal',R_('nasal bone'),'bas',250),('lakrimal',R_('lacrimal bone'),'bas',250),('zigomatik',R_('zygomatic bone'),'bas',700),('maksilla',R_('maxilla'),'bas',1800),('palatin',R_('palatine bone'),'bas',500),('konka',R_('inferior nasal concha'),'bas',400),('vomer',N('vomer'),'bas',400),('mandibula',N('mandible'),'bas',2400),('hiyoid',N('hyoid bone'),'trunk',700),
-       ('atlas',N('atlas'),'trunk',900),('aksis',N('axis'),'trunk',900),('servikal',N(*[x+' cervical vertebra' for x in c]),'trunk',3500),('torakal',N(*[x+' thoracic vertebra' for x in th]),'trunk',8000),('lomber',N(*[x+' lumbar vertebra' for x in th[:5]]),'trunk',4000),('disk',[f for f in spine if 'disk' in have[f]],'trunk',3300),('sakrum',N('sacrum'),'pel',2600),
-       ('manubrium',N('manubrium'),'gog',500),('sternum',N('body of sternum'),'gog',700),('ksifoid',N('xiphoid process'),'gog',200),('gercekkab',R_(*[x+' rib' for x in th[:7]]),'gog',4600),('yalancikab',R_(*[x+' rib' for x in th[7:10]]),'gog',2000),('yuzenkab',R_(*[x+' rib' for x in th[10:]]),'gog',900),('kikirdak',kik+['BP28'],'gog',3000),
+       ('atlas',N('atlas'),'trunk',900),('aksis',N('axis'),'trunk',900),*[(f'c{i}',N(x+' cervical vertebra'),'trunk',700) for i,x in enumerate(c,3)],*[(f't{i}',N(x+' thoracic vertebra'),'trunk',700) for i,x in enumerate(th,1)],*[(f'l{i}',N(x+' lumbar vertebra'),'trunk',800) for i,x in enumerate(th[:5],1)],('disk',[f for f in spine if 'disk' in have[f]],'trunk',3300),('sakrum',N('sacrum'),'pel',2600),
+       ('manubrium',N('manubrium'),'gog',500),('sternum',N('body of sternum'),'gog',700),('ksifoid',N('xiphoid process'),'gog',200),*[(f'kab{i}',R_(x+' rib'),'gog',660) for i,x in enumerate(th,1)],('kikirdak',kik+['BP28'],'gog',3000),
        ('klavikula',R_('clavicle'),3,900),('skapula',R_('scapula'),3,2600),('humerus',[HUM],4,1600),('ulna',[ULN],5,900),('radius',[RAD],6,900),
        ('karpal',CARP,7,2600),('metakarpal',[FI[x][0] for x in FI]+[THUMB[0]],7,2200),('elfalanks',[f for x in FI for f in FI[x][1:]]+THUMB[1:],7,3600),
        ('kalca',hip,'pel',2800),('femur',R_('femur'),8,2400),('patella',R_('patella'),9,400),('tibia',R_('tibia'),9,1700),('fibula',R_('fibula'),9,900),
