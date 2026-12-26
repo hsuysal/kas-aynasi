@@ -1,14 +1,15 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kas aynası</title>
-<meta name="claude:search" content="Kamerayla çalışan 3B kas anatomisi uygulaması. Kişi elini ya da vücudunu kameraya gösterir, listeden veya modelden kas seçer; iskelet ve kas modeli onunla birlikte hareket eder, seçilen kasın kısalıp uzadığını gösterir. Koyu yeşil sahnede kırmızı kaslar, sağda kas listesi ve bilgi paneli, tanıma testi. Muscle anatomy mirror, hand tracking, pose tracking.">
+<title>Kas ve kemik aynası</title>
+<meta name="claude:search" content="Kamerayla çalışan 3B kas ve kemik anatomisi uygulaması. Kas ya da Kemik seçilir; iskelette her kemik adıyla görülür, ezber kartları ve tanıma testiyle çalışılır. Kişi elini ya da vücudunu kameraya gösterir, listeden veya modelden kas seçer; iskelet ve kas modeli onunla birlikte hareket eder, seçilen kasın kısalıp uzadığını gösterir. Koyu yeşil sahnede kırmızı kaslar, sağda kas listesi ve bilgi paneli, tanıma testi. Muscle anatomy mirror, hand tracking, pose tracking.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
-<header><h1>Kas aynası</h1>
+<header><h1>Kas ve kemik aynası</h1>
+<div class="seg layer" role="group" aria-label="Yapı"><button id="l-kas" aria-pressed="true">Kas</button><button id="l-kemik" aria-pressed="false">Kemik</button></div>
 <div class="seg" role="group" aria-label="Bölge"><button id="m-hand" aria-pressed="true">El</button><button id="m-body" aria-pressed="false">Vücut</button></div>
-<button id="quiz" class="line">Tanıma testi</button></header>
+<button id="cards" class="line">Ezberle</button><button id="quiz" class="line">Tanıma testi</button></header>
 <main>
-<section id="stage" aria-label="3B kas modeli">
+<section id="stage" aria-label="3B anatomi modeli">
   <video id="video" playsinline muted></video><canvas id="gl"></canvas><svg id="lines" aria-hidden="true"></svg><div id="labels"></div>
   <p id="status" role="status">Yükleniyor</p>
   <div id="quizbox" hidden></div>
@@ -20,7 +21,7 @@
 </section>
 <aside>
   <section id="info" aria-live="polite"></section>
-  <div id="rest"><div class="find"><label for="q">Kas seçin</label><input id="q" type="search" placeholder="Ad yazın: pazı, triceps…" autocomplete="off"><button id="clear" class="line">Seçimi temizle</button></div>
+  <div id="rest"><div class="find"><label for="q" id="find">Kas seçin</label><input id="q" type="search" placeholder="Ad yazın: pazı, triceps…" autocomplete="off"><button id="clear" class="line">Seçimi temizle</button></div>
   <div id="list"></div>
   <footer><p>Kamera görüntüsü cihazınızda işlenir, hiçbir yere gönderilmez. Kas boyu eklem açılarından tahmin edilir; kas aktivasyonu (EMG) ölçülmez. Eğitim amaçlıdır, tanı için kullanılmaz.</p>
   <p>3B modeller: BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en">CC BY-SA 2.1 JP</a>; sadeleştirilip iskelete bağlandı. Hareket takibi: Google MediaPipe. Çizim: three.js.</p></footer></div>

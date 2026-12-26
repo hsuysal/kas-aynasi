@@ -31,7 +31,8 @@ def process(job):
     m=trimesh.util.concatenate(ms) if len(ms)>1 else ms[0]
     v=np.asarray(m.vertices); N=len(v); y=v[:,1]
     if kind=='bone':
-        if cand=='trunk':
+        if isinstance(cand,str) and cand!='trunk': w=np.zeros((N,nb)); w[:,dict(pel=0,gog=1,bas=2)[cand]]=1
+        elif cand=='trunk':
             w=np.zeros((N,nb))
             for c in trimesh.graph.connected_components(m.edges,nodes=np.arange(N)): w[c]=trunkW(np.array([y[c].mean()]),nb) if y[c].mean()<1150 or y[c].mean()>1370 else trunkW(np.array([1200.]),nb)
         else: w=np.zeros((N,nb)); w[:,cand]=1
@@ -69,6 +70,8 @@ byname={v:k for k,v in have.items()}
 CARP=[byname[x] for x in have.values() if x in('right scaphoid','right lunate','right triquetral','right pisiform','right trapezium','right trapezoid','right capitate','right hamate')]
 THUMB=['FMA24464','FMA24450','FMA24459']; RAD,ULN,HUM='FMA23464','FMA23467','FMA23130'
 def pts(ks): return np.concatenate([load(k)[0] for k in ks])
+# orta hatta tek olan (sola aynalanmayan) kemikler
+MID={'atlas','aksis','servikal','torakal','lomber','sakrum','disk','manubrium','sternum','ksifoid','frontal','oksipital','sfenoid','etmoid','vomer','mandibula','hiyoid'}
 def write(out,parts,joints,nb,extra):
     V=np.concatenate([p['v'] for p in parts]); lo,hi=V.min(0),V.max(0)
     q=np.round((V-lo)/(hi-lo)*65535).astype('<u2')
@@ -77,13 +80,17 @@ def write(out,parts,joints,nb,extra):
     F=np.concatenate([p['f'] for p in parts]).astype('<u2'); meta=[];a=b=0
     for p in parts:
         assert len(p['v'])<65536
-        meta.append(dict(id=p['id'],kind=p['kind'],v=[a,len(p['v'])],f=[b,len(p['f'])]));a+=len(p['v']);b+=len(p['f'])
+        meta.append(dict(id=p['id'],kind=p['kind'],**({'mid':1} if p['id'] in MID else {}),v=[a,len(p['v'])],f=[b,len(p['f'])]));a+=len(p['v']);b+=len(p['f'])
     blob=q.tobytes()
     if len(blob)%4: blob+=b'\0\0'
     blob+=N.tobytes()+si.tobytes()+sw.tobytes()+F.tobytes()
     open(R+f'app/data/{out}.bin','wb').write(blob)
     json.dump(dict(nv=len(V),nf=len(F),lo=lo.tolist(),hi=hi.tolist(),bones=nb,joints={k:np.round(v,2).tolist() for k,v in joints.items()},parts=meta,**extra),open(R+f'app/data/{out}.json','w'))
     print(out,'v',len(V),'f',len(F),'MB',len(blob)/1e6)
+HB={'right radius':'radius','right ulna':'ulna','right scaphoid':'skafoid','right lunate':'lunat','right triquetral':'trikuetrum','right pisiform':'pisiform','right trapezium':'trapezium','right trapezoid':'trapezoid','right capitate':'kapitat','right hamate':'hamat'}
+for i,(o,p) in enumerate([('first','thumb'),('second','index finger'),('third','middle finger'),('fourth','ring finger'),('fifth','little finger')],1):
+    HB[f'right {o} metacarpal bone']=f'mk{i}'
+    for a,b in(('proximal','p'),('middle','o'),('distal','d')): HB[f'{a} phalanx of right {p}']=f'{b}f{i}'
 def hand():
     groups={0:[RAD,ULN],1:CARP+[FI[i][0] for i in '2345'],2:[THUMB[0]],3:[THUMB[1]],4:[THUMB[2]]}; J={}
     k=5
@@ -100,7 +107,7 @@ def hand():
     k=5;l=5
     for i in '2345':
         jn(str(l),pts([FI[i][0]]),P[k]); jn(str(l+1),P[k],P[k+1]); jn(str(l+2),P[k+1],P[k+2]); J[str(l+3)]=tip(P[k+2],J[str(l+2)]);k+=3;l+=4
-    jobs=[('bone','b%d'%i,[f],g,900 if g else 2600,None,'',None,17,0) for i,(g,f) in enumerate((g,f) for g,ks in groups.items() for f in ks)]
+    jobs=[('bone',HB[have[f]],[f],g,900 if g else 2600,None,'',None,17,0) for g,ks in groups.items() for f in ks]
     A=list(range(5,17)); F2=[5,6,7];F5=[14,15,16]
     # humerus başlangıçlı kaslar: önkol kemiği (0) tek ata
     M=[('apb',['FMA37386'],[1,2,3],1800),('op',['FMA37390'],[1,2],1600),('fpb',['FMA65198','FMA46110'],[1,2,3],1600),('adp',['FMA46121','FMA46123'],[1,2,3],2000),
@@ -141,7 +148,15 @@ def body():
     J['neck']=pts([byname['seventh cervical vertebra']]).mean(0); J['L3']=pts([byname['third lumbar vertebra']]).mean(0)
     J['radhead']=P[6][np.argsort(-P[6][:,1])[:40]].mean(0); J['ulnhead']=P[5][np.argsort(P[5][:,1])[:40]].mean(0)
     for k_,v_ in J.items(): print(k_,v_.round())
-    B=[('omurga',spine,'trunk',13000),('kafa0',skull0,'trunk',5000),('kafaR',skullR,'trunk',4000),('kaburgaR',ribs,'trunk',8000),('kalcaR',hip,'trunk',2600),('skapulaR',scap,3,3200),('humerusR',[HUM],4,1600),('ulnaR',[ULN],5,900),('radiusR',[RAD],6,900),('elR',ha,7,8000),('femurR',R_('femur'),8,2400),('patellaR',R_('patella'),9,300),('tibiaR',R_('tibia','fibula'),9,2600),('ayakR',foot,10,6500)]
+    N=lambda *a:[byname[x] for x in a]; kik=[byname[f'right {x} costal cartilage'] for x in th[:7]]; ph=lambda f:'phalanx' in have[f]
+    B=[('frontal',N('frontal bone'),'bas',2200),('pariyetal',R_('parietal bone'),'bas',1300),('temporal',R_('temporal bone'),'bas',1800),('oksipital',N('occipital bone'),'bas',2200),('sfenoid',N('sphenoid bone'),'bas',2600),('etmoid',N('ethmoid'),'bas',1200),
+       ('nazal',R_('nasal bone'),'bas',250),('lakrimal',R_('lacrimal bone'),'bas',250),('zigomatik',R_('zygomatic bone'),'bas',700),('maksilla',R_('maxilla'),'bas',1800),('palatin',R_('palatine bone'),'bas',500),('konka',R_('inferior nasal concha'),'bas',400),('vomer',N('vomer'),'bas',400),('mandibula',N('mandible'),'bas',2400),('hiyoid',N('hyoid bone'),'trunk',700),
+       ('atlas',N('atlas'),'trunk',900),('aksis',N('axis'),'trunk',900),('servikal',N(*[x+' cervical vertebra' for x in c]),'trunk',3500),('torakal',N(*[x+' thoracic vertebra' for x in th]),'trunk',8000),('lomber',N(*[x+' lumbar vertebra' for x in th[:5]]),'trunk',4000),('disk',[f for f in spine if 'disk' in have[f]],'trunk',3300),('sakrum',N('sacrum'),'pel',2600),
+       ('manubrium',N('manubrium'),'gog',500),('sternum',N('body of sternum'),'gog',700),('ksifoid',N('xiphoid process'),'gog',200),('gercekkab',R_(*[x+' rib' for x in th[:7]]),'gog',4600),('yalancikab',R_(*[x+' rib' for x in th[7:10]]),'gog',2000),('yuzenkab',R_(*[x+' rib' for x in th[10:]]),'gog',900),('kikirdak',kik+['BP28'],'gog',3000),
+       ('klavikula',R_('clavicle'),3,900),('skapula',R_('scapula'),3,2600),('humerus',[HUM],4,1600),('ulna',[ULN],5,900),('radius',[RAD],6,900),
+       ('karpal',CARP,7,2600),('metakarpal',[FI[x][0] for x in FI]+[THUMB[0]],7,2200),('elfalanks',[f for x in FI for f in FI[x][1:]]+THUMB[1:],7,3600),
+       ('kalca',hip,'pel',2800),('femur',R_('femur'),8,2400),('patella',R_('patella'),9,400),('tibia',R_('tibia'),9,1700),('fibula',R_('fibula'),9,900),
+       ('talus',R_('talus'),10,800),('kalkaneus',R_('calcaneus'),10,900),('navikular',['FMA24500'],10,400),('kuboid',R_('cuboid bone'),10,400),('kuneiform',R_('medial cuneiform bone','intermediate cuneiform bone','lateral cuneiform bone'),10,900),('metatarsal',[f for f in foot if 'metatarsal' in have[f]],10,2200),('ayakfalanks',toes,10,3000)]
     jobs=[('bone',i,f_,c_,t,None,'',None,11,0) for i,f_,c_,t in B]
     T='trunk'; W=(3,6); L=(4,9)
     M=[('trap',['ascending part of right trapezius','transverse part of right trapezius','descending part of right trapezius'],[T,3],4500,(2,4)),
