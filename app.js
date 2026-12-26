@@ -33,8 +33,9 @@ function material(muscle) {
     s.fragmentShader = 'varying float vB; uniform vec3 uT;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb=mix(uT,diffuseColor.rgb,smoothstep(.05,.6,vB));'); };
   return m;
 }
-async function loadWorld(mode) {
-  if (W[mode]) return W[mode];
+const WL = {}; // aynı model iki kez yüklenip sahneye iki iskelet eklenmesin
+const loadWorld = mode => WL[mode] ||= buildWorld(mode).catch(e => { delete WL[mode]; throw e; });
+async function buildWorld(mode) {
   const meta = await (await fetch(new URL(`./data/${mode}.json`, import.meta.url))).json(), raw = await bytes(new URL(`./data/${mode}.bin`, import.meta.url), n => status(`Model yükleniyor: ${(n / 1e6).toFixed(1)} MB`)), buf = raw.buffer, { nv, nf, lo, hi } = meta;
   let o = 0; const q = new Uint16Array(buf, 0, nv * 3); o = nv * 6; if (o % 4) o += 2; const nb = new Int8Array(buf, o, nv * 4); o += nv * 4; const si = new Uint8Array(buf, o, nv * 4); o += nv * 4; const sw = new Uint8Array(buf, o, nv * 4); o += nv * 4; const fi = new Uint16Array(buf, o, nf * 3);
   const w = { mode, meta, group: new THREE.Group(), bones: [], L: { kas: { items: new Map() }, kemik: { items: new Map() } } }, rig = w.rig = mode === 'hand' ? new HandRig(meta.joints) : new BodyRig(meta.joints, meta.midx);
@@ -251,8 +252,9 @@ async function start(kind, file) {
   } catch (e) { console.warn(e); stop(); busy = true; status(e.name === 'NotAllowedError' ? 'Kamera izni verilmedi. Tarayıcı ayarından izin verin ya da video yükleyin.' : e.name === 'NotFoundError' ? 'Kamera bulunamadı. Bir video yükleyebilirsiniz.' : e.name === 'NotReadableError' ? 'Kamera başka bir uygulamada açık. Onu kapatıp yeniden deneyin.' : kind === 'file' ? 'Bu video açılamadı. MP4 biçiminde deneyin.' : 'Takip başlatılamadı. Sayfayı yenileyip yeniden deneyin.'); setTimeout(() => { busy = false; }, 7000); }
 }
 function stop() { stream?.getTracks().forEach(t => t.stop()); stream = null; video.pause(); if (video.src) URL.revokeObjectURL(video.src); video.removeAttribute('src'); video.srcObject = null; S.src = 'demo'; S.ar = false; S.seen = false; $('turn').hidden = false; $('ar').setAttribute('aria-pressed', false); $('ar').hidden = $('flipcam').hidden = $('side').hidden = true; $('cam').textContent = 'Kamerayı aç'; busy = false; }
-async function mode(m) {
-  busy = true; try { const w = await loadWorld(m); if (S.quiz) endQuiz(); if (S.src !== 'demo') await tracker(m); for (const k in W) W[k].group.visible = k === m; S.mode = m; S.act = null; S.seen = false; S.zoom = 1; first = true; phase = 0; view(false); w.sm.x = null; for (const k of ['hand', 'body']) $('m-' + k).setAttribute('aria-pressed', k === m); $('q').value = ''; $('side').hidden = S.src === 'demo' || m !== 'hand'; list(); info(); if (pln()) { const d = w.by.get(S.act); if (d) view(false, d); } busy = false; } catch (e) { console.error(e); status('Model yüklenemedi. Sayfayı yenileyin.'); }
+let modeN = 0;
+async function mode(m) { // art arda basılırsa yalnızca son istek geçerlidir
+  const my = ++modeN; busy = true; try { const w = await loadWorld(m); if (my !== modeN) return; if (S.src !== 'demo') await tracker(m); if (my !== modeN) return; if (S.quiz) endQuiz(); for (const k in W) W[k].group.visible = k === m; S.mode = m; S.act = null; S.seen = false; S.zoom = 1; first = true; phase = 0; view(false); w.sm.x = null; for (const k of ['hand', 'body']) $('m-' + k).setAttribute('aria-pressed', k === m); $('q').value = ''; $('side').hidden = S.src === 'demo' || m !== 'hand'; list(); info(); if (pln()) { const d = w.by.get(S.act); if (d) view(false, d); } busy = false; } catch (e) { console.error(e); status('Model yüklenemedi. Sayfayı yenileyin.'); }
 }
 
 /* ---------- tanıma testi ---------- */
@@ -314,8 +316,8 @@ addEventListener('visibilitychange', () => { last = 0; });
 let last = 0; function loop(ms) {
   requestAnimationFrame(loop); const t = ms / 1000, dt = last ? Math.min(.1, t - last) : .016; last = t; const w = world(); if (!w) return; layout();
   const live = S.src !== 'demo'; let r = null; try { r = live ? (busy ? null : track(t)) : demo(t, dt); } catch (e) { console.error(e); } if (r) { measure(r, t); feel(r, t); }
-  w.group.visible = !live || S.seen; w.skel.update(); scene.updateMatrixWorld(); planes(); frame3D(dt); scene.updateMatrixWorld(); paint(); ren.render(scene, camera); labels(); meters(t); statusNow();
+  for (const k in W) W[k].group.visible = W[k] === w && (!live || S.seen); w.skel.update(); scene.updateMatrixWorld(); planes(); frame3D(dt); scene.updateMatrixWorld(); paint(); ren.render(scene, camera); labels(); meters(t); statusNow();
 }
 try { const s = JSON.parse(localStorage.getItem('kasaynasi')); if (s) { for (const [k, D] of [['hand', HAND], ['body', BODY], ['handB', HANDB], ['bodyB', BODYB], ['bodyD', MOVES]]) S.sel[k] = new Set((s[k] || []).filter(i => D.some(d => d.id === i))); for (const i of s.known || []) known.add(i); if (/^(kemik|duzlem)$/.test(s.layer)) S.layer = s.layer; } } catch {}
 let back = null; try { const [m, t] = (sessionStorage.getItem('kasaynasi-izin') || '').split(' '); if (m && Date.now() - t < 60000) back = m; } catch {} flag(null);
-window.__S = S; layer(S.layer); await mode(S.layer === 'duzlem' ? 'body' : back || 'hand'); if (back) { busy = true; status('İzin verildiyse “Kamerayı aç” düğmesine bir kez daha basın.'); setTimeout(() => { if (S.src === 'demo') busy = false; }, 12000); } requestAnimationFrame(loop);
+window.__S = S; window.__groups = () => scene.children.filter(g => g !== PG && g.visible && g.children.some(m => m.isSkinnedMesh)).length; layer(S.layer); await mode(S.layer === 'duzlem' ? 'body' : back || 'hand'); if (back) { busy = true; status('İzin verildiyse “Kamerayı aç” düğmesine bir kez daha basın.'); setTimeout(() => { if (S.src === 'demo') busy = false; }, 12000); } requestAnimationFrame(loop);
