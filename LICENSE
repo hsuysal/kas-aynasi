@@ -1,0 +1,22 @@
+© 2026 hsuysal. Tüm hakları saklıdır.
+
+Siteyi https://hsuysal.github.io/kas-aynasi/ adresinde kullanmak ücretsizdir.
+Bu depodaki özgün kod, metin ve tasarım, yazılı izin alınmadan kopyalanamaz,
+değiştirilemez, yeniden yayımlanamaz veya ticari amaçla kullanılamaz.
+GitHub Hizmet Şartları'nın diğer kullanıcılara tanıdığı görüntüleme ve
+çatallama (fork) hakları ile yasal istisnalar saklıdır.
+
+Bu not aşağıdaki üçüncü taraf bileşenleri kapsamaz; onlar kendi lisanslarına tabidir:
+
+- data/ içindeki 3B modeller: BodyParts3D, © The Database Center for Life Science,
+  CC BY-SA 2.1 Japan. Sadeleştirilip iskelete bağlanmıştır ve aynı lisansla paylaşılabilir.
+  https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en
+- lib/three.module.min.js: three.js, MIT
+- lib/vision_*, model/: Google MediaPipe, Apache 2.0
+
+---
+
+© 2026 hsuysal. All rights reserved. The original code, text and design may not be
+copied, modified, republished or used commercially without written permission, except
+as allowed by the GitHub Terms of Service or by law. Third-party components listed
+above remain under their own licenses.

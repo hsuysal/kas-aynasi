@@ -14,5 +14,7 @@ Bilgisayarda denemek için: `python3 -m http.server 8000`, sonra `http://localho
 Kas boyu eklem açılarından nitel olarak tahmin edilir (0–100, kişiye göre kalibre değildir). EMG, kuvvet veya aktivasyon ölçülmez. Egzersiz duruşları şematiktir. Kaynağı olan egzersizlerde çalışmanın özetindeki bulgu verilir; ölçülmeyen kasların rolü kasın işlevinden çıkarılmıştır (OpenStax Anatomy and Physiology 2e, Bölüm 11).
 
 ## Lisans
+© 2026 hsuysal. Tüm hakları saklıdır. Siteyi kullanmak ücretsizdir; özgün kod, metin ve tasarım yazılı izin olmadan kopyalanamaz veya yeniden yayımlanamaz. Ayrıntı: [LICENSE](LICENSE). Aşağıdaki bileşenler bu notun dışındadır, kendi lisanslarına tabidir.
+
 3B modeller: BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan; sadeleştirilip iskelete bağlandı, `data/` aynı lisansla paylaşılmalıdır.
 three.js: MIT. MediaPipe: Apache 2.0.
