@@ -1,6 +1,6 @@
 // Egzersizlerin duruş çözümü (sabit el/ayak/omuz, iki kemikli ters kinematik) ve basit 3B ekipman çizimi.
 import * as THREE from './lib/three.module.min.js';
-import { bodyPoints } from './rig.js?v=e33e10e9';
+import { bodyPoints } from './rig.js?v=b077a611';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), F = -850, ONE = Array(33).fill(1), D = Math.PI / 180;
 const BN = { shoulder: 3, elbow: 4, wrist: 6, mid: 7, idx: 7, pin: 7, hip: 0, knee: 8, ankle: 9, heel: 10, toe: 10 };
 const LM = { R: { hip: 24, knee: 26, ankle: 28, heel: 30, toe: 32, elbow: 14, wrist: 16, shoulder: 12 }, L: { hip: 23, knee: 25, ankle: 27, heel: 29, toe: 31, elbow: 13, wrist: 15, shoulder: 11 } };
@@ -62,7 +62,7 @@ export class Kit {
     const wide = Math.abs(grip('R').x - grip('L').x);
     for (const t of x.e) { const [n, a] = t.split(':'), c = a && xy(a);
       switch (n) {
-        case 'bar': this.bar(V(0, G.y, G.z), Math.max(620, wide / 2 + 260), x.g === 'Önkol ve kavrama' ? 85 : /curl|skull|front|upright|pullover/.test(x.id) ? 115 : 190); break;
+        case 'bar': this.bar(V(0, G.y, G.z), Math.max(620, wide / 2 + 260), (x.g0 || x.g) === 'Önkol ve kavrama' ? 85 : /curl|skull|front|upright|pullover/.test(x.id) ? 115 : 190); break;
         case 'rod': this.bar(V(0, G.y, G.z), wide / 2 + (x.fix === 'hand' || x.fix === 'heel' ? 260 : 110)); if (x.fix === 'hand' || x.fix === 'heel') for (const s of [-1, 1]) this.rod(V(s * (wide / 2 + 250), F, G.z), V(s * (wide / 2 + 250), G.y, G.z), 20, PLT); break;
         case 'bb': this.bar(at(1, 0, 1372, -42), 830, 190); break;
         case 'fb': this.bar(at(1, 0, 1345, 190), 830, 190); break;

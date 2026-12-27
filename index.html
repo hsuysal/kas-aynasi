@@ -1,30 +1,39 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kas ve kemik aynası</title>
+<link rel="alternate" hreflang="tr" href="https://hsuysal.github.io/kas-aynasi/"><link rel="alternate" hreflang="en" href="https://hsuysal.github.io/kas-aynasi/?lang=en">
 <meta name="claude:search" content="Kamerayla çalışan 3B kas ve kemik anatomisi uygulaması. Kas, Kemik, Düzlem ya da Egzersiz seçilir; fitness egzersizlerinde agonist, antagonist, sinerjist ve sabitleyici kaslar renklerle ve makale kaynaklarıyla gösterilir; üç düzlem ve üç eksen örnek hareketlerle gösterilir; iskelette her kemik adıyla görülür, ezber kartları ve tanıma testiyle çalışılır. Kişi elini ya da vücudunu kameraya gösterir, listeden veya modelden kas seçer; iskelet ve kas modeli onunla birlikte hareket eder, seçilen kasın kısalıp uzadığını gösterir. Koyu yeşil sahnede kırmızı kaslar, sağda kas listesi ve bilgi paneli, tanıma testi. Muscle anatomy mirror, hand tracking, pose tracking.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&display=swap">
-<link rel="stylesheet" href="style.css?v=e33e10e9"></head><body>
-<header><h1>Kas ve kemik aynası</h1>
-<div class="seg layer" role="group" aria-label="Yapı"><button id="l-kas" aria-pressed="true">Kas</button><button id="l-kemik" aria-pressed="false">Kemik</button><button id="l-duzlem" aria-pressed="false">Düzlem</button><button id="l-egzersiz" aria-pressed="false">Egzersiz</button></div>
-<div class="seg" id="bolge" role="group" aria-label="Bölge"><button id="m-hand" aria-pressed="true">El</button><button id="m-body" aria-pressed="false">Vücut</button></div>
-<button id="cards" class="line">Ezberle</button><button id="quiz" class="line">Tanıma testi</button></header>
+<link rel="stylesheet" href="style.css?v=b077a611"></head><body>
+<header><h1 data-en="Muscle and bone mirror">Kas ve kemik aynası</h1>
+<div class="seg layer" role="group" aria-label="Yapı" data-en-aria="Structure"><button id="l-kas" aria-pressed="true" data-en="Muscle">Kas</button><button id="l-kemik" aria-pressed="false" data-en="Bone">Kemik</button><button id="l-duzlem" aria-pressed="false" data-en="Plane">Düzlem</button><button id="l-egzersiz" aria-pressed="false" data-en="Exercise">Egzersiz</button></div>
+<div class="seg" id="bolge" role="group" aria-label="Bölge" data-en-aria="Region"><button id="m-hand" aria-pressed="true" data-en="Hand">El</button><button id="m-body" aria-pressed="false" data-en="Body">Vücut</button></div>
+<div class="seg" id="dil" role="group" aria-label="Dil / Language"><button id="d-tr" lang="tr" aria-label="Türkçe" aria-pressed="true">TR</button><button id="d-en" lang="en" aria-label="English" aria-pressed="false">EN</button></div>
+<button id="cards" class="line" data-en="Flashcards">Ezberle</button><button id="quiz" class="line" data-en="Quiz">Tanıma testi</button></header>
 <main>
-<section id="stage" aria-label="3B anatomi modeli">
+<section id="stage" aria-label="3B anatomi modeli" data-en-aria="3D anatomy model">
   <video id="video" playsinline muted></video><canvas id="gl"></canvas><svg id="lines" aria-hidden="true"></svg><div id="labels"></div>
-  <p id="status" role="status">Yükleniyor</p>
+  <p id="status" role="status" data-en="Loading">Yükleniyor</p>
 </section>
   <div class="tools">
-    <button id="cam" class="main">Kamerayı aç</button><label class="btn" for="file">Video yükle</label><input id="file" type="file" accept="video/*">
-    <button id="flipcam" hidden>Ön/arka kamera</button><button id="ar" aria-pressed="false" hidden>Üzerimde göster</button>
-    <button id="side" hidden>El: otomatik</button><button id="turn">Arkasını çevir</button><button id="names" aria-pressed="true">Adlar</button><button id="solo" aria-pressed="false">Diğer kasları gizle</button>
+    <button id="cam" class="main" data-en="Open camera">Kamerayı aç</button><label class="btn" for="file" data-en="Upload video">Video yükle</label><input id="file" type="file" accept="video/*">
+    <button id="flipcam" hidden data-en="Flip camera">Ön/arka kamera</button><button id="ar" aria-pressed="false" hidden data-en="Show on me">Üzerimde göster</button>
+    <button id="side" hidden>El: otomatik</button><button id="turn">Arkasını çevir</button><button id="names" aria-pressed="true" data-en="Names">Adlar</button><button id="solo" aria-pressed="false">Diğer kasları gizle</button>
   </div>
 <aside id="yan">
   <section id="info" aria-live="polite"><div id="quizbox" hidden></div></section>
-  <div id="rest"><div class="find"><label for="q" id="find">Kas seçin</label><input id="q" type="search" placeholder="Ad yazın: pazı, triceps…" autocomplete="off"><button id="clear" class="line">Seçimi temizle</button></div>
+  <div id="rest"><div class="find"><label for="q" id="find">Kas seçin</label><input id="q" type="search" placeholder="Ad yazın: pazı, triceps…" autocomplete="off"><button id="clear" class="line" data-en="Clear selection">Seçimi temizle</button></div>
   <div id="list"></div>
-  <footer><p>Kamera görüntüsü cihazınızda işlenir, hiçbir yere gönderilmez. Kas boyu eklem açılarından tahmin edilir; kas aktivasyonu (EMG) ölçülmez. Egzersiz duruşları şematiktir, antrenman reçetesi değildir. Eğitim amaçlıdır, tanı için kullanılmaz.</p>
-  <p>3B modeller: BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en">CC BY-SA 2.1 JP</a>; sadeleştirilip iskelete bağlandı. Hareket takibi: Google MediaPipe. Çizim: three.js.</p>
-  <p>© 2026 hsuysal. Tüm hakları saklıdır. Siteyi kullanmak ücretsizdir; kod, metin ve tasarım izinsiz kopyalanamaz. 3B modeller ve kütüphaneler kendi lisanslarına tabidir.</p></footer></div>
+  <footer><p data-en="The camera image is processed on your device and is never sent anywhere. Muscle length is estimated from joint angles; muscle activation (EMG) is not measured. Exercise postures are schematic and are not a training prescription. For education only, not for diagnosis.">Kamera görüntüsü cihazınızda işlenir, hiçbir yere gönderilmez. Kas boyu eklem açılarından tahmin edilir; kas aktivasyonu (EMG) ölçülmez. Egzersiz duruşları şematiktir, antrenman reçetesi değildir. Eğitim amaçlıdır, tanı için kullanılmaz.</p>
+  <p data-en="3D models: BodyParts3D, © The Database Center for Life Science, <a href=&quot;https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en&quot;>CC BY-SA 2.1 JP</a>; simplified and bound to a skeleton. Motion tracking: Google MediaPipe. Rendering: three.js.">3B modeller: BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en">CC BY-SA 2.1 JP</a>; sadeleştirilip iskelete bağlandı. Hareket takibi: Google MediaPipe. Çizim: three.js.</p>
+  <p data-en="© 2026 hsuysal. All rights reserved. The site is free to use; the code, text and design may not be copied without permission. The 3D models and libraries are subject to their own licences.">© 2026 hsuysal. Tüm hakları saklıdır. Siteyi kullanmak ücretsizdir; kod, metin ve tasarım izinsiz kopyalanamaz. 3B modeller ve kütüphaneler kendi lisanslarına tabidir.</p></footer></div>
 </aside></main>
-<script>addEventListener('error', () => { const s = document.getElementById('status'); if (s.textContent === 'Yükleniyor') s.textContent = 'Uygulama açılamadı. Sayfayı yenileyin.'; }, true);</script>
-<script type="module" src="app.js?v=e33e10e9"></script></body></html>
+<script>
+// dil: ?lang=en > kayıtlı seçim > Türkçe. Sayfa yazıları burada, kalan metinler app.js ve en.js içinde değişir
+window.__dil = l => { document.documentElement.lang = l; document.title = l === 'en' ? 'Muscle and bone mirror' : 'Kas ve kemik aynası';
+  for (const e of document.querySelectorAll('[data-en]')) { e._tr ??= e.innerHTML; const s = l === 'en' ? e.dataset.en : e._tr; if (e.id !== 'status') e.innerHTML = s; else if (/^(Yükleniyor|Loading)$/.test(e.textContent)) e.textContent = s; }
+  for (const e of document.querySelectorAll('[data-en-aria]')) { e._ar ??= e.getAttribute('aria-label'); e.setAttribute('aria-label', l === 'en' ? e.dataset.enAria : e._ar); } };
+{ let l = new URLSearchParams(location.search).get('lang'); try { l ||= localStorage.getItem('kasaynasi-dil'); } catch {} if (l === 'en') __dil('en'); }
+addEventListener('error', () => { const s = document.getElementById('status'); if (/^(Yükleniyor|Loading)$/.test(s.textContent)) s.textContent = document.documentElement.lang === 'en' ? 'The app could not start. Reload the page.' : 'Uygulama açılamadı. Sayfayı yenileyin.'; }, true);
+</script>
+<script type="module" src="app.js?v=b077a611"></script></body></html>

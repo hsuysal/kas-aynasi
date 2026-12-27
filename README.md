@@ -6,6 +6,7 @@ Kamerayla çalışan 3B kas ve kemik anatomisi uygulaması. Üstten Kas, Kemik, 
 Bilgisayarda denemek için: `python3 -m http.server 8000`, sonra `http://localhost:8000`. (Dosyaya çift tıklayarak açılmaz.)
 
 - `app.js` arayüz ve çizim, `rig.js` kamera noktalarından kemik ve açı hesabı, `data.js` kas bilgileri ve kas–eklem ilişkileri, `bones.js` kemik bilgileri, `moves.js` düzlem, eksen ve hareketler, `exercises.js` egzersizler, kas rolleri ve kaynaklar, `ekipman.js` egzersiz duruşu çözümü ve ekipman çizimi
+- `en.js` İngilizce metinler. Site Türkçe açılır; sağ üstteki TR / EN ile değişir, `?lang=en` bağlantısı doğrudan İngilizce açar. Metin ekleyince `node hazirlik/dil_denetim.mjs` eksik çeviriyi bulur
 - `data/` 3B modeller, `model/` MediaPipe takip modelleri, `lib/` three.js ve MediaPipe
 - `hazirlik/model_hazirla.py` BodyParts3D ağlarından `data/` üreten betik (içindeki yollar düzenlenmelidir)
 - `hazirlik/surum.py` dosyalara sürüm numarası ekler; her değişiklikten sonra, yayından önce çalıştırılmalıdır

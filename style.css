@@ -60,3 +60,7 @@ main{display:flex;flex-direction:column}#stage{flex:1 1 52%;min-height:150px}asi
 @media(max-width:860px) and (max-height:600px) and (orientation:portrait){#quizbox{padding:9px}#quizbox p{font-size:16px;margin-bottom:6px}#quizbox button{min-height:38px;padding:4px 8px;font-size:15px}#quizbox div{gap:6px}.sinav #info{padding:6px}.sinav aside{max-height:70%}#stage{min-height:120px}}
 @media(max-width:345px){.tools{gap:4px}.tools>*{min-width:54px;font-size:13px;padding:3px 2px}}
 @media(max-width:940px) and (max-height:400px) and (orientation:landscape){.sinav #info{padding:6px 8px}#quizbox{padding:8px 10px}#quizbox p{font-size:16px;margin-bottom:5px}#quizbox button{min-height:38px;padding:4px 8px;font-size:15px}#quizbox div{gap:6px}}
+#dil button{padding-left:9px;padding-right:9px;font-weight:700}
+@media(max-width:860px){header #dil{order:1;flex:none}#dil button{padding:2px 7px}}
+@media(max-width:940px) and (max-height:500px) and (orientation:landscape){header #dil{order:3;flex:none}}
+@media(max-width:359px){h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}header .line{flex:1}}
