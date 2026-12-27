@@ -1,6 +1,6 @@
 // Egzersizlerin duruş çözümü (sabit el/ayak/omuz, iki kemikli ters kinematik) ve basit 3B ekipman çizimi.
 import * as THREE from './lib/three.module.min.js';
-import { bodyPoints } from './rig.js?v=b3dd0151';
+import { bodyPoints } from './rig.js?v=e33e10e9';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), F = -850, ONE = Array(33).fill(1), D = Math.PI / 180;
 const BN = { shoulder: 3, elbow: 4, wrist: 6, mid: 7, idx: 7, pin: 7, hip: 0, knee: 8, ankle: 9, heel: 10, toe: 10 };
 const LM = { R: { hip: 24, knee: 26, ankle: 28, heel: 30, toe: 32, elbow: 14, wrist: 16, shoulder: 12 }, L: { hip: 23, knee: 25, ankle: 27, heel: 29, toe: 31, elbow: 13, wrist: 15, shoulder: 11 } };

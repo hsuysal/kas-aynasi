@@ -80,7 +80,7 @@ export class HandRig {
 const LM = { R: [12, 14, 16, 20, 18, 24, 26, 28, 30, 32], L: [11, 13, 15, 19, 17, 23, 25, 27, 29, 31] };
 export class BodyRig {
   constructor(joints, midx) {
-    this.J = { R: {}, L: {} }; this.mats = Array.from({ length: 19 }, () => new THREE.Matrix4());
+    this.J = { R: {}, L: {} }; this.mats = Array.from({ length: 21 }, () => new THREE.Matrix4());
     for (const k in joints) { const v = joints[k]; this.J.R[k] = V(...v); this.J.L[k] = V(2 * midx - v[0], v[1], v[2]); }
     const { R, L } = this.J; this.hip0 = mid(R.hip, L.hip); this.sh0 = mid(R.shoulder, L.shoulder); this.B0 = this.tb(R.hip, L.hip, this.hip0, this.sh0); this.T0 = this.tb(R.shoulder, L.shoulder, this.hip0, this.sh0);
     this.st = { R: { tw: 0, pr: 60, lt: 0 }, L: { tw: 0, pr: 60, lt: 0 } }; this.floor = null;
@@ -106,7 +106,7 @@ export class BodyRig {
       const J = this.J[S], o = S === 'R' ? 3 : 11, sg = S === 'R' ? -1 : 1, st = this.st[S], A = out[S], [sh, el, wr, ix, pk, hp, kn, an, he, to] = LM[S];
       A.tw = sg * tw; A.sd = -sg * side; A.hrot = sg * hr; A.hside = -sg * hs; // tw,hrot + : aynı tarafa dönme
       const TI = Rt.clone().invert(), d0 = sub(J.elbow, J.shoulder).normalize(), f0 = sub(J.wrist, J.elbow).normalize();
-      const armOK = vis[el] > .45, foreOK = armOK && vis[wr] > .4;
+      const armOK = vis[el] > .3, foreOK = armOK && vis[wr] > .3;
       const u = armOK ? mv(sh, el) : d0.clone().applyQuaternion(Rt), f = foreOK ? mv(el, wr) : f0.clone().applyQuaternion(Rt).lerp(u, armOK ? 1 : 0).normalize();
       const lu = u.clone().applyQuaternion(TI), elev = ang(lu, V(0, -1, 0)), az = Math.atan2(lu.z, lu.x * sg) * D, el3 = Math.sin(elev / D);
       A.elev = elev; A.flex = elev * Math.sin(az / D); A.abd = elev * Math.cos(az / D); const azw = az < -120 ? az + 360 : az; A.hadd = 45 + (clamp(azw, -60, 150) - 45) * sstep(25, 60, elev) * sstep(0, .5, el3);
@@ -124,16 +124,16 @@ export class BodyRig {
       const eP = ar && armOK ? P[el] : J.elbow.clone().applyMatrix4(M[o + 1]);
       const Ru = fromTo(f0.clone().applyQuaternion(Rhu), f).multiply(Rhu), kf = foreOK ? len(el, wr, 'elbow', 'wrist') : 1; bone(M[o + 2], eP, Ru, J.elbow, s, f0, kf);
       // pronasyon: radius, radius başı - ulna başı ekseninde döner
-      const hOK = foreOK && Math.min(vis[ix], vis[pk]) > .4; let pt = 60;
+      const hOK = foreOK && Math.min(vis[ix], vis[pk]) > .3; let pt = 60;
       if (hOK) { const a = signed(sub(J.idx, J.pin).applyQuaternion(Ru), sub(P[ix], P[pk]), f) * D * sg; pt = a < -100 ? a + 360 : a; }
       st.pr += (clamp(pt, -10, 165) - st.pr) * (hOK ? .3 : .08); A.pron = st.pr;
       const pax = sub(J.ulnhead, J.radhead).normalize(), Rr = Ru.clone().multiply(axisQ(pax, sg * st.pr / D)); bone(M[o + 3], J.radhead.clone().applyMatrix4(M[o + 2]), Rr, J.radhead, s, f0, kf);
       const h0 = sub(mid(J.idx, J.pin), J.wrist).normalize(), hr0 = h0.clone().applyQuaternion(Rr), ho = hOK ? sub(mid(P[ix], P[pk]), P[wr]).normalize() : hr0;
       const dq = limit(fromTo(hr0, ho), this.wl || 1.1), Rha = dq.multiply(Rr), pal = V(0, 0, 1).applyQuaternion(Rr); A.wr = Math.asin(clamp(h0.clone().applyQuaternion(Rha).dot(pal), -1, 1)) * D;
       const wRest = J.wrist.clone().applyMatrix4(M[o + 3]); bone(M[o + 4], wRest, Rha, J.wrist, s);
-      out.ok['arm' + S] = armOK && vis[sh] > .4 ? 1 : 0; out.ok['fore' + S] = foreOK ? 1 : 0; out.ok['hand' + S] = hOK ? 1 : 0;
+      out.ok['arm' + S] = armOK && vis[sh] > .3 ? 1 : 0; out.ok['fore' + S] = foreOK ? 1 : 0; out.ok['hand' + S] = hOK ? 1 : 0;
       // bacak
-      const PI_ = Rp.clone().invert(), t0 = sub(J.knee, J.hip).normalize(), s0 = sub(J.ankle, J.knee).normalize(), thOK = vis[kn] > .45, shOK = thOK && vis[an] > .4;
+      const PI_ = Rp.clone().invert(), t0 = sub(J.knee, J.hip).normalize(), s0 = sub(J.ankle, J.knee).normalize(), thOK = vis[kn] > .3, shOK = thOK && vis[an] > .3;
       const th = thOK ? mv(hp, kn) : t0.clone().applyQuaternion(Rp), sk = shOK ? mv(kn, an) : s0.clone().applyQuaternion(Rp).lerp(th, thOK ? 1 : 0).normalize();
       const lt = th.clone().applyQuaternion(PI_); A.hipF = Math.atan2(lt.z, -lt.y) * D; if (A.hipF < -90) A.hipF += 360; A.hipA = Math.asin(clamp(lt.x * sg, -1, 1)) * D; A.knee = ang(th, sk);
       let Rf = Rp.clone().multiply(fromTo(t0, lt)); const kw2 = shOK ? sstep(20, 45, A.knee) : 0;
@@ -141,9 +141,10 @@ export class BodyRig {
       Rf = axisQ(th, st.lt).multiply(Rf); const hP = ar ? P[hp] : J.hip.clone().applyMatrix4(M[0]);
       bone(M[o + 5], hP, Rf, J.hip, s, t0, thOK ? len(hp, kn, 'hip', 'knee') : 1); const kP = ar && thOK ? P[kn] : J.knee.clone().applyMatrix4(M[o + 5]);
       const Rtb = fromTo(s0.clone().applyQuaternion(Rf), sk).multiply(Rf); bone(M[o + 6], kP, Rtb, J.knee, s, s0, shOK ? len(kn, an, 'knee', 'ankle') : 1);
-      const ftOK = shOK && Math.min(vis[he], vis[to]) > .4, ft0 = sub(J.toe, J.heel).normalize(), fr = ft0.clone().applyQuaternion(Rtb), fo = ftOK ? mv(he, to) : fr;
+      bone(M[S === 'R' ? 19 : 20], kP, Rf.clone().slerp(Rtb, .6), J.knee, s); // diz kapağı: bükülmenin bir bölümünü alır, femurun önünde kayar
+      const ftOK = shOK && Math.min(vis[he], vis[to]) > .3, ft0 = sub(J.toe, J.heel).normalize(), fr = ft0.clone().applyQuaternion(Rtb), fo = ftOK ? mv(he, to) : fr;
       const Rfo = limit(fromTo(fr, fo), 1.1).multiply(Rtb); bone(M[o + 7], J.ankle.clone().applyMatrix4(M[o + 6]), Rfo, J.ankle, s); A.ank = ang(ft0.clone().applyQuaternion(Rfo), sk) - ang(ft0, s0);
-      out.ok['thigh' + S] = thOK && vis[hp] > .4 ? 1 : 0; out.ok['shank' + S] = shOK ? 1 : 0; out.ok['foot' + S] = ftOK ? 1 : 0;
+      out.ok['thigh' + S] = thOK && vis[hp] > .3 ? 1 : 0; out.ok['shank' + S] = shOK ? 1 : 0; out.ok['foot' + S] = ftOK ? 1 : 0;
     }
     if (!ar) { // en alttaki ayak yere değsin
       let y = Infinity; for (const S of ['R', 'L']) for (const k of ['heel', 'toe']) y = Math.min(y, this.J[S][k].clone().applyMatrix4(M[S === 'R' ? 10 : 18]).y);
@@ -199,5 +200,46 @@ export class Smooth { // One Euro
     if (!this.x || this.x.length !== P.length || t - this.t > .6) { this.x = P.map(v => v.clone()); this.d = P.map(() => V()); this.t = t; return this.x.map(v => v.clone()); }
     const dt = Math.max(1e-3, t - this.t); this.t = t; const al = c => 1 / (1 + 1 / (2 * Math.PI * c * dt));
     return P.map((v, i) => { const dv = sub(v, this.x[i]).multiplyScalar(1 / dt); this.d[i].lerp(dv, al(1)); const c = this.mc + this.b * this.d[i].length() / scale; this.x[i].lerp(v, al(c)); return this.x[i].clone(); });
+  }
+}
+
+/* ------------------- Kamera noktalarını toparlama ------------------- */
+// Takip modeli, gövdenin arkasında kalan (yandan çekimde uzak) kol ve bacağı düşük görünürlükle ama çoğunlukla doğru yerde verir.
+// Bu noktalar atılmaz: tahmin, görünen eşinin gövdeye göre ayna görüntüsüyle ağırlıklı birleştirilir ve hızı sınırlanır.
+// Yalnızca kadrajın dışında kalan uzuv dinlenme duruşuna, yavaşça döner.
+const CHAIN = [[24, 26, 28, 30, 32], [23, 25, 27, 29, 31], [12, 14, 16, 20, 18], [11, 13, 15, 19, 17]], PAIR = [1, 0, 3, 2];
+export class Tidy {
+  constructor() { this.reset(); }
+  reset() { this.d = {}; this.c = {}; this.len = {}; this.t = null; this.vx = null; }
+  // W: 3B noktalar (mm), L: görüntü noktaları (0-1, visibility), vw/vh: görüntü boyutu. P ve düzeltilmiş görünürlük döner.
+  run(W, L, vw, vh, t) {
+    const dt = this.t === null ? 0 : clamp(t - this.t, .001, .25); this.t = t; const P = W.map(p => p.clone()), vis = L.map(p => p.visibility ?? 1);
+    const inn = L.map(p => sstep(-.06, .01, Math.min(p.x, p.y, 1 - p.x, 1 - p.y))), im = L.map(p => V(p.x * vw, -p.y * vh));
+    // mm/piksel: gövde noktalarından
+    const T = [11, 12, 23, 24], cw = V(), ci = V(); for (const i of T) { cw.add(W[i]); ci.add(im[i]); } cw.multiplyScalar(.25); ci.multiplyScalar(.25); let a = 0, b = 0; for (const i of T) { const w = sub(W[i], cw), m = sub(im[i], ci); a += w.x * m.x + w.y * m.y; b += m.lengthSq(); }
+    const k = a / Math.max(1, b); this.k = this.k && dt ? this.k + (k - this.k) * (1 - Math.exp(-dt * 3)) : k;
+    // gövde eksenleri: yan ayna düzlemi
+    let X = sub(W[23], W[24]).add(sub(W[11], W[12]).multiplyScalar(.5)).normalize(); if (this.vx && dt) X = this.vx.lerp(X, 1 - Math.exp(-dt * 10)).normalize(); this.vx = X.clone(); const fz = cross(X, orth(sub(mid(W[11], W[12]), mid(W[23], W[24])), X)).z; // + : yüzü kameraya dönük
+    const dirs = CHAIN.map((c, n) => { const o = []; for (let i = 0; i < 4; i++) { if (i === 3) { o[i] = sub(W[c[4]], W[c[3]]);
+        if (n < 2) { // ayak yandan görünüyorsa eğimi görüntüden alınır; 3B tahmin tabanı yere basarken bile parmak ucunu aşağı gösteriyor
+          const l = o[i].length(), m = sub(im[c[4]], im[c[3]]).multiplyScalar(this.k), r = m.length() / Math.max(1, l), w = sstep(.45, .8, r) * (1 - sstep(.55, .85, Math.abs(fz))) * Math.min(inn[c[3]], inn[c[4]]);
+          if (w > 0) o[i].lerp(V(m.x, m.y, Math.sign(o[i].z) * Math.sqrt(Math.max(0, l * l - m.lengthSq()))), w).setLength(l); }
+        continue; } o[i] = sub(W[c[i + 1]], W[c[i]]);
+      if (n < 2 && i < 2) { // uyluk ve bacak boyu sabittir: görüntüde kısalan kemik derinliğe uzanıyordur
+        const l = o[i].length(), id = n + '' + i, v = Math.min(vis[c[i]], vis[c[i + 1]]); this.len[id] = this.len[id] ? Math.max(l * .97, this.len[id] - (this.len[id] - l) * .02 * dt) : l; const lf = Math.max(this.len[id], this.len[(1 - n) + '' + i] || 0) * .98;
+        const m = sub(im[c[i + 1]], im[c[i]]).multiplyScalar(this.k), fl = m.length(), z = Math.sqrt(Math.max(0, lf * lf - fl * fl)), w = sstep(.4, .75, z / lf) * sstep(.5, .8, v) * Math.min(inn[c[i]], inn[c[i + 1]]) * sstep(.55, .85, Math.abs(fz)), yn = Math.sign(fz) * (i ? -1 : 1); // uyluk öne, bacak arkaya
+        if (w > 0) o[i].lerp(V(m.x, m.y, yn * z), w); }
+    } return o; });
+    CHAIN.forEach((c, n) => { const q = PAIR[n], cq = CHAIN[q]; let ok = 1;
+      for (let i = 0; i < 4; i++) {
+        const j = i === 3 ? c[4] : c[i + 1], jq = i === 3 ? cq[4] : cq[i + 1], id = n + '' + i, l = dirs[n][i].length(), seen = i === 3 ? Math.min(vis[c[3]], vis[c[4]]) : vis[j], qs = i === 3 ? Math.min(vis[cq[3]], vis[cq[4]]) : vis[jq], own = sstep(.05, .55, seen);
+        ok = Math.min(ok, inn[j]); // kadraj dışındaysa ondan sonrası da güvenilmez
+        const mir = dirs[q][i].clone(); mir.addScaledVector(X, -2 * mir.dot(X)); const d = dirs[n][i].clone().normalize(), sym = clamp((d.dot(mir.clone().normalize()) + .2) / 1, 0, 1); // iki yan çok farklıysa (hamle, tek kol) aynalama yapılmaz
+        const wm = (1 - own) * sstep(.4, .8, qs) * inn[jq] * .6 * sym; d.lerp(mir.normalize(), wm).normalize();
+        const p = this.d[id]; if (p && dt) { const g = p.angleTo(d), st = Math.min(g * (1 - Math.exp(-dt * (6 + 34 * own))), (5 + 11 * own) * dt); if (g > 1e-4) d.copy(p.clone().applyQuaternion(Q().slerp(fromTo(p, d), st / g))).normalize(); }
+        this.d[id] = d.clone(); P[j] = P[i === 3 ? c[3] : c[i]].clone().addScaledVector(d, l);
+        const cn = this.c[id] = this.c[id] === undefined ? ok : this.c[id] + (ok - this.c[id]) * (1 - Math.exp(-dt * 5)); vis[j] = cn > .5 ? Math.max(vis[j], .5) : Math.min(vis[j], .1); if (i === 3) vis[c[3]] = vis[j]; this.c['w' + j] = cn;
+      } });
+    return { P, vis };
   }
 }

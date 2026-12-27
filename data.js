@@ -104,3 +104,5 @@ export const BDEMO = {
   twist: k => ({ twist: mix(-35, 35, k), el: 30, elb: 90 }), side: k => ({ side: mix(-22, 22, k) }), head: k => ({ head: mix(-50, 50, k) }), headside: k => ({ tilt: mix(-28, 28, k) }),
   squat: k => ({ hipF: 100 * k, knee: 112 * k, lean: 32 * k, ank: 20 * k, el: mix(8, 80, k), az: 88 }), hipabd: k => ({ R: { hipA: mix(0, 38, k) } }), knee: k => ({ R: { hipF: 95 * k, knee: 90 * k } }), kick: k => ({ R: { hipF: 75, knee: mix(95, 5, k) } }), legcurl: k => ({ R: { knee: 110 * k } }), calf: k => ({ ank: -30 * k }), dorsi: k => ({ ank: 22 * k })
 };
+// Kaslar ekranda Latince adıyla gösterilir (tr alanı görünen addır). Türkçe ad yalnızca aramada kullanılır (ara).
+for (const d of [...HAND, ...BODY]) { d.ara = d.tr; d.tr = d.la.replace(/^Mm?\. /, '').replace(', pars', ' pars').replace(/^./, c => c.toUpperCase()); }
